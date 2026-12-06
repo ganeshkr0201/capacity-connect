@@ -1,9 +1,15 @@
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import { securityHeaders } from './middleware/securityHeaders.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { generalLimiter } from './middleware/rateLimiter.js';
 
 export function createApp() {
   const app = express();
+
+  // Security middleware
+  app.use(securityHeaders);
 
   // CORS
   app.use(cors({
@@ -19,6 +25,11 @@ export function createApp() {
 
   // Cookie parsing (for refresh tokens)
   app.use(cookieParser());
+
+  // Rate limiting (skip in test environment)
+  if (process.env.NODE_ENV !== 'test') {
+    app.use(generalLimiter);
+  }
 
   // Health check handler (shared between primary v1 and backward-compatible route)
   const healthCheckHandler = (_req, res) => {
@@ -46,6 +57,9 @@ export function createApp() {
       },
     });
   });
+
+  // Centralized error handler (must be last)
+  app.use(errorHandler);
 
   return app;
 }

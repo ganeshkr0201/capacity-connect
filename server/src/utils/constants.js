@@ -1,0 +1,14 @@
+export const AUTH_CONSTANTS = {
+  MAX_LOGIN_ATTEMPTS: 5,
+  LOCK_TIME_MS: 15 * 60 * 1000, // 15 minutes
+  EMAIL_VERIFICATION_EXPIRY_MS: 24 * 60 * 60 * 1000, // 24 hours
+  PASSWORD_RESET_EXPIRY_MS: 60 * 60 * 1000, // 1 hour
+  REFRESH_TOKEN_COOKIE_NAME: 'refreshToken',
+};
+
+export const PAGINATION = {
+  DEFAULT_PAGE: 1,
+  DEFAULT_LIMIT: 20,
+  MAX_LIMIT: 100,
+};
+
