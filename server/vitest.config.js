@@ -19,8 +19,10 @@ export default defineConfig({
         'src/server.js',
       ],
     },
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    testTimeout: 60000,
+    // First run downloads a ~600MB MongoDB binary for the in-memory replica
+    // set; give the download plenty of time before timing out the hook.
+    hookTimeout: 900000,
   },
   resolve: {
     alias: {
