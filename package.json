@@ -1,0 +1,22 @@
+{
+  "name": "capacity-connect",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Digital Capacity Building & Competency-Based Learning Management Portal — SIH26075",
+  "workspaces": [
+    "shared",
+    "server"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace=server",
+    "build:server": "npm run build --workspace=server",
+    "build:shared": "npm run build --workspace=shared",
+    "test:shared": "npm run test --workspace=shared",
+    "test:server": "npm run test --workspace=server",
+    "clean": "rm -rf node_modules server/node_modules shared/node_modules"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}

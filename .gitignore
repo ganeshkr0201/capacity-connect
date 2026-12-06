@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Environment files
+.env
+.env.local
+.env.production
+.env.staging
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Testing
+coverage/
+.vitest/
+
+# Uploads (local development)
+uploads/
+
+# OS
+Thumbs.db
+
+# Temporary files
+tmp/
+temp/
+
+# Upstream ignore
+architecture.txt
+
