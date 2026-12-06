@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@theme {
+  /* Primary: Deep Indigo-Navy (#233A8C base) */
+  --color-primary-50: #eef2fa;
+  --color-primary-100: #d8e0f4;
+  --color-primary-200: #b4c3ea;
+  --color-primary-300: #879fdf;
+  --color-primary-400: #5b78ce;
+  --color-primary-500: #3655b3;
+  --color-primary-600: #233a8c;
+  --color-primary-700: #1b2e70;
+  --color-primary-800: #142254;
+  --color-primary-900: #0e173b;
+  --color-primary-hover: #1b2e70;
+
+  /* Accent: Warm Amber (#E59A1F base) */
+  --color-accent-50: #fef7ea;
+  --color-accent-100: #fcebcc;
+  --color-accent-200: #f8d494;
+  --color-accent-500: #e59a1f;
+  --color-accent-600: #c67f12;
+  --color-accent-700: #9a5f0b;
+
+  /* Surfaces & Text */
+  --color-surface: #faf9f6;
+  --color-surface-card: #ffffff;
+  --color-border: #e2e8f0;
+  --color-ink: #1b1f2a;
+  --color-ink-secondary: #5b6272;
+
+  /* Trainee Portal Tokens */
+  --color-trainee-primary: #283987;
+  --color-trainee-primary-dark: #1f2d6c;
+  --color-trainee-primary-tint: #eff2f9;
+  --color-trainee-ink: #1c1f29;
+  --color-trainee-muted: #5c6271;
+  --color-trainee-border: #e3e8f0;
+  --color-trainee-surface: #ffffff;
+  --color-page: #fdfdfd;
+  --color-warm-wash: #f8f4ec;
+  --color-cool-wash: #f3f2f4;
+
+  /* Competency Level Colours (for later phases) */
+  --color-competency-gap: #c2410c;
+  --color-competency-developing: #d99a00;
+  --color-competency-proficient: #0f8a7b;
+  --color-competency-advanced: #233a8c;
+
+  /* Typography */
+  --font-sans: 'Inter', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+
+  /* Radii */
+  --radius-control: 8px;
+  --radius-card: 12px;
+}
+
+/* Base styles */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+}
+
+/* Capacity Connect Brand Logo (framed over 1774x887 asset without editing source image) */
+.logo {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  height: var(--logo-h, 40px);
+  background: #fff;
+}
+
+.logo img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  top: -56.8%;
+}
+
+.logo--full {
+  aspect-ratio: 1408 / 403;
+}
+
+.logo--full img {
+  width: 126%;
+  left: -13.07%;
+}
+
+.logo--mark {
+  aspect-ratio: 436 / 403;
+}
+
+.logo--mark img {
+  width: 406.9%;
+  left: -42.2%;
+}
+
+.logo--responsive {
+  --logo-h: 36px;
+  aspect-ratio: 436 / 403;
+}
+
+.logo--responsive img {
+  width: 406.9%;
+  left: -42.2%;
+}
+
+@media (min-width: 640px) {
+  .logo--responsive {
+    --logo-h: 40px;
+    aspect-ratio: 1408 / 403;
+  }
+
+  .logo--responsive img {
+    width: 126%;
+    left: -13.07%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .logo--responsive {
+    --logo-h: 44px;
+  }
+}
+
+.logo--auth {
+  --logo-h: 48px;
+}
+
+@media (min-width: 640px) {
+  .logo--auth {
+    --logo-h: 64px;
+  }
+}

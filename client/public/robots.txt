@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /app/
+Disallow: /trainee/
+Disallow: /trainer/
+Disallow: /admin/
+Disallow: /manage/
+Disallow: /profile
+Disallow: /403
+
+# Set VITE_SITE_URL in client/.env to your HTTPS production domain and rebuild to add Sitemap URL.
