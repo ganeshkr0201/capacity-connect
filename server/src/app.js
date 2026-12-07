@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import { securityHeaders } from './middleware/securityHeaders.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { generalLimiter } from './middleware/rateLimiter.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
 
 export function createApp() {
   const app = express();
@@ -46,6 +47,9 @@ export function createApp() {
   // Health routes: primary /api/v1/health, backward-compatible /api/health
   app.get('/api/v1/health', healthCheckHandler);
   app.get('/api/health', healthCheckHandler);
+
+  // Feature routes
+  app.use('/api/v1/auth', authRoutes);
 
   // 404 handler for undefined routes
   app.use((_req, res) => {
