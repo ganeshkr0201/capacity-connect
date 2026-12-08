@@ -1,16 +1,34 @@
-import { Suspense } from 'react';
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { ErrorBoundary } from '@/components/ErrorBoundary.jsx';
 import { AuthProvider } from '@/context/AuthContext.jsx';
+import { PublicOnlyRoute } from '@/components/auth/PublicOnlyRoute.jsx';
 import { ForbiddenPage } from '@/pages/ForbiddenPage.jsx';
 import { Button, Logo } from '@/components/ui';
 import { ROUTES } from '@/config/routes.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
 
+const LoginPage = lazy(() =>
+  import('@/pages/LoginPage.jsx').then((m) => ({ default: m.LoginPage }))
+);
+const RegisterPage = lazy(() =>
+  import('@/pages/RegisterPage.jsx').then((m) => ({ default: m.RegisterPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import('@/pages/ForgotPasswordPage.jsx').then((m) => ({
+    default: m.ForgotPasswordPage,
+  }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('@/pages/ResetPasswordPage.jsx').then((m) => ({
+    default: m.ResetPasswordPage,
+  }))
+);
+
 /**
- * Routing shell. Feature pages (auth, trainee, trainer, admin) are wired
+ * Routing shell. Feature pages (trainee, trainer, admin) are wired
  * into this router in later stages as they land.
  */
 const queryClient = new QueryClient({
@@ -66,6 +84,14 @@ export function App() {
             <Suspense>
               <Routes>
                 <Route path={ROUTES.HOME} element={<HomePlaceholder />} />
+
+                <Route element={<PublicOnlyRoute />}>
+                  <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+                  <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+                  <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
+                  <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
+                </Route>
+
                 <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
