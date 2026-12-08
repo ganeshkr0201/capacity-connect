@@ -5,6 +5,8 @@ import { securityHeaders } from './middleware/securityHeaders.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { generalLimiter } from './middleware/rateLimiter.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
+import { adminRoutes } from './modules/admin/admin.routes.js';
+import { userRoutes } from './modules/users/user.routes.js';
 
 export function createApp() {
   const app = express();
@@ -50,6 +52,8 @@ export function createApp() {
 
   // Feature routes
   app.use('/api/v1/auth', authRoutes);
+  app.use('/api/v1/admin', adminRoutes);
+  app.use('/api/v1/users', userRoutes);
 
   // 404 handler for undefined routes
   app.use((_req, res) => {

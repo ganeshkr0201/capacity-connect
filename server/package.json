@@ -8,6 +8,7 @@
     "dev": "node --env-file=.env --watch src/server.js",
     "build": "echo 'No build required for server'",
     "start": "node src/server.js",
+    "seed:admin": "node --env-file=.env scripts/seedAdmin.js",
     "pretest": "node scripts/ensure-mongo.js",
     "test": "vitest run",
     "test:watch": "vitest",
