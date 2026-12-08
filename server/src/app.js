@@ -7,6 +7,8 @@ import { generalLimiter } from './middleware/rateLimiter.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { adminRoutes } from './modules/admin/admin.routes.js';
 import { userRoutes } from './modules/users/user.routes.js';
+import { courseRoutes } from './modules/courses/course.routes.js';
+import { enrollmentRoutes } from './modules/enrollments/enrollment.routes.js';
 
 export function createApp() {
   const app = express();
@@ -54,6 +56,8 @@ export function createApp() {
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/admin', adminRoutes);
   app.use('/api/v1/users', userRoutes);
+  app.use('/api/v1/courses', courseRoutes);
+  app.use('/api/v1/enrollments', enrollmentRoutes);
 
   // 404 handler for undefined routes
   app.use((_req, res) => {
