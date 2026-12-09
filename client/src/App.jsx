@@ -10,6 +10,9 @@ import { Button, Logo } from '@/components/ui';
 import { ROUTES } from '@/config/routes.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
 
+const HomePage = lazy(() =>
+  import('@/pages/HomePage.jsx').then((m) => ({ default: m.HomePage }))
+);
 const LoginPage = lazy(() =>
   import('@/pages/LoginPage.jsx').then((m) => ({ default: m.LoginPage }))
 );
@@ -28,7 +31,7 @@ const ResetPasswordPage = lazy(() =>
 );
 
 /**
- * Routing shell. Feature pages (trainee, trainer, admin) are wired
+ * Routing shell. Trainee, trainer, and admin feature pages are wired
  * into this router in later stages as they land.
  */
 const queryClient = new QueryClient({
@@ -40,23 +43,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-function HomePlaceholder() {
-  useDocumentTitle('Capacity Connect');
-
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-surface px-6 text-center">
-      <Logo variant="full" height={44} />
-      <h1 className="mt-8 text-4xl font-bold text-primary-600">Capacity Connect</h1>
-      <p className="mt-4 max-w-xl text-lg text-ink-secondary">
-        Competency-based capacity building and learning management portal.
-      </p>
-      <p className="mt-2 text-sm text-ink-secondary">
-        Routing, guards, and the auth layer are in place. Pages arrive in the next stages.
-      </p>
-    </main>
-  );
-}
 
 function NotFoundPage() {
   useDocumentTitle('Page Not Found');
@@ -83,7 +69,7 @@ export function App() {
           <BrowserRouter>
             <Suspense>
               <Routes>
-                <Route path={ROUTES.HOME} element={<HomePlaceholder />} />
+                <Route path={ROUTES.HOME} element={<HomePage />} />
 
                 <Route element={<PublicOnlyRoute />}>
                   <Route path={ROUTES.LOGIN} element={<LoginPage />} />
