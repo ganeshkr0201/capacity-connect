@@ -2,9 +2,11 @@ import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
+import { ROLES } from '@shared/constants/roles';
 import { ErrorBoundary } from '@/components/ErrorBoundary.jsx';
 import { AuthProvider } from '@/context/AuthContext.jsx';
 import { PublicOnlyRoute } from '@/components/auth/PublicOnlyRoute.jsx';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute.jsx';
 import { ForbiddenPage } from '@/pages/ForbiddenPage.jsx';
 import { Button, Logo } from '@/components/ui';
 import { ROUTES } from '@/config/routes.js';
@@ -27,6 +29,16 @@ const ForgotPasswordPage = lazy(() =>
 const ResetPasswordPage = lazy(() =>
   import('@/pages/ResetPasswordPage.jsx').then((m) => ({
     default: m.ResetPasswordPage,
+  }))
+);
+const TrainerDashboardPage = lazy(() =>
+  import('@/pages/TrainerDashboardPage.jsx').then((m) => ({
+    default: m.TrainerDashboardPage,
+  }))
+);
+const TrainerCoursesPage = lazy(() =>
+  import('@/pages/TrainerCoursesPage.jsx').then((m) => ({
+    default: m.TrainerCoursesPage,
   }))
 );
 
@@ -79,6 +91,12 @@ export function App() {
                 </Route>
 
                 <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
+
+                <Route element={<ProtectedRoute allowedRoles={[ROLES.TRAINER]} />}>
+                  <Route path={ROUTES.TRAINER_DASHBOARD} element={<TrainerDashboardPage />} />
+                  <Route path={ROUTES.TRAINER_COURSES} element={<TrainerCoursesPage />} />
+                </Route>
+
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
