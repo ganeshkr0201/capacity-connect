@@ -54,6 +54,41 @@ const TrainerSupportPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import('@/pages/ProfilePage.jsx').then((m) => ({ default: m.ProfilePage }))
 );
+const TraineeDashboardPage = lazy(() =>
+  import('@/pages/TraineeDashboardPage.jsx').then((m) => ({
+    default: m.TraineeDashboardPage,
+  }))
+);
+const TraineeCoursesPage = lazy(() =>
+  import('@/pages/TraineeCoursesPage.jsx').then((m) => ({
+    default: m.TraineeCoursesPage,
+  }))
+);
+const TraineeCompetenciesPage = lazy(() =>
+  import('@/pages/TraineeCompetenciesPage.jsx').then((m) => ({
+    default: m.TraineeCompetenciesPage,
+  }))
+);
+const ExploreCoursesPage = lazy(() =>
+  import('@/pages/trainee/ExploreCoursesPage.jsx').then((m) => ({
+    default: m.ExploreCoursesPage,
+  }))
+);
+const OverviewPage = lazy(() =>
+  import('@/pages/trainee/OverviewPage.jsx').then((m) => ({
+    default: m.OverviewPage,
+  }))
+);
+const MyCoursesPage = lazy(() =>
+  import('@/pages/trainee/MyCoursesPage.jsx').then((m) => ({
+    default: m.MyCoursesPage,
+  }))
+);
+const SupportPage = lazy(() =>
+  import('@/pages/trainee/SupportPage.jsx').then((m) => ({
+    default: m.SupportPage,
+  }))
+);
 
 /**
  * Routing shell. Trainee, trainer, and admin feature pages are wired
@@ -104,6 +139,16 @@ export function App() {
                 </Route>
 
                 <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
+
+                <Route element={<ProtectedRoute allowedRoles={[ROLES.TRAINEE]} />}>
+                  <Route path={ROUTES.TRAINEE_DASHBOARD} element={<TraineeDashboardPage />} />
+                  <Route path={ROUTES.TRAINEE_COURSES} element={<TraineeCoursesPage />} />
+                  <Route path={ROUTES.TRAINEE_COMPETENCIES} element={<TraineeCompetenciesPage />} />
+                  <Route path={ROUTES.TRAINEE_EXPLORE} element={<ExploreCoursesPage />} />
+                  <Route path={ROUTES.TRAINEE_OVERVIEW} element={<OverviewPage />} />
+                  <Route path={ROUTES.TRAINEE_MY_COURSES} element={<MyCoursesPage />} />
+                  <Route path={ROUTES.TRAINEE_SUPPORT} element={<SupportPage />} />
+                </Route>
 
                 <Route element={<ProtectedRoute allowedRoles={[ROLES.TRAINER]} />}>
                   <Route path={ROUTES.TRAINER_DASHBOARD} element={<TrainerDashboardPage />} />
