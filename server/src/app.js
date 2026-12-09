@@ -11,6 +11,8 @@ import { courseRoutes } from './modules/courses/course.routes.js';
 import { enrollmentRoutes } from './modules/enrollments/enrollment.routes.js';
 import { competencyRoutes } from './modules/competencies/competency.routes.js';
 import { assessmentRoutes } from './modules/assessments/assessment.routes.js';
+import { traineeRoutes } from './modules/trainee/trainee.routes.js';
+import { trainerRoutes } from './modules/trainer/trainer.routes.js';
 
 export function createApp() {
   const app = express();
@@ -62,6 +64,8 @@ export function createApp() {
   app.use('/api/v1/enrollments', enrollmentRoutes);
   app.use('/api/v1/competencies', competencyRoutes);
   app.use('/api/v1/assessments', assessmentRoutes);
+  app.use('/api/v1/trainee', traineeRoutes);
+  app.use('/api/v1/trainer', trainerRoutes);
 
   // 404 handler for undefined routes
   app.use((_req, res) => {

@@ -9,6 +9,7 @@
     "build": "echo 'No build required for server'",
     "start": "node src/server.js",
     "seed:admin": "node --env-file=.env scripts/seedAdmin.js",
+    "seed:portal": "node --env-file=.env scripts/seedTraineePortal.js",
     "pretest": "node scripts/ensure-mongo.js",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -27,6 +28,7 @@
     "mongoose": "^8.12.0",
     "multer": "^1.4.5-lts.1",
     "resend": "^6.41.0",
+    "dotenv": "^16.4.5",
     "socket.io": "^4.8.4",
     "winston": "^3.17.0",
     "zod": "^3.24.0"
