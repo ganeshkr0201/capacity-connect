@@ -13,6 +13,7 @@ import { competencyRoutes } from './modules/competencies/competency.routes.js';
 import { assessmentRoutes } from './modules/assessments/assessment.routes.js';
 import { traineeRoutes } from './modules/trainee/trainee.routes.js';
 import { trainerRoutes } from './modules/trainer/trainer.routes.js';
+import { resourceRoutes } from './modules/resources/resource.routes.js';
 
 export function createApp() {
   const app = express();
@@ -66,6 +67,7 @@ export function createApp() {
   app.use('/api/v1/assessments', assessmentRoutes);
   app.use('/api/v1/trainee', traineeRoutes);
   app.use('/api/v1/trainer', trainerRoutes);
+  app.use('/api/v1/resources', resourceRoutes);
 
   // 404 handler for undefined routes
   app.use((_req, res) => {

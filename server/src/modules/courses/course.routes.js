@@ -16,6 +16,11 @@ import {
   createCourseAssessment,
   getCourseAssessments,
 } from '../assessments/assessment.controller.js';
+import {
+  maybeUploadResourceFile,
+  createCourseResource,
+  getCourseResources,
+} from '../resources/resource.controller.js';
 
 export const courseRoutes = Router();
 
@@ -42,5 +47,13 @@ courseRoutes.post(
 );
 courseRoutes.get('/:courseId/assessments', getCourseAssessments);
 
-// Resource, lecture, livestream, and course-chat sub-routes are
+courseRoutes.post(
+  '/:courseId/resources',
+  authorize(ROLES.TRAINER, ROLES.ADMIN),
+  maybeUploadResourceFile,
+  createCourseResource
+);
+courseRoutes.get('/:courseId/resources', getCourseResources);
+
+// Lecture, livestream, and course-chat sub-routes are
 // mounted here in later stages as those modules land.
