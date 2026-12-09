@@ -41,6 +41,19 @@ const TrainerCoursesPage = lazy(() =>
     default: m.TrainerCoursesPage,
   }))
 );
+const TrainerSubmissionsPage = lazy(() =>
+  import('@/pages/TrainerSubmissionsPage.jsx').then((m) => ({
+    default: m.TrainerSubmissionsPage,
+  }))
+);
+const TrainerSupportPage = lazy(() =>
+  import('@/pages/TrainerSupportPage.jsx').then((m) => ({
+    default: m.TrainerSupportPage,
+  }))
+);
+const ProfilePage = lazy(() =>
+  import('@/pages/ProfilePage.jsx').then((m) => ({ default: m.ProfilePage }))
+);
 
 /**
  * Routing shell. Trainee, trainer, and admin feature pages are wired
@@ -95,6 +108,16 @@ export function App() {
                 <Route element={<ProtectedRoute allowedRoles={[ROLES.TRAINER]} />}>
                   <Route path={ROUTES.TRAINER_DASHBOARD} element={<TrainerDashboardPage />} />
                   <Route path={ROUTES.TRAINER_COURSES} element={<TrainerCoursesPage />} />
+                  <Route path={ROUTES.TRAINER_SUBMISSIONS} element={<TrainerSubmissionsPage />} />
+                  <Route path={ROUTES.TRAINER_SUPPORT} element={<TrainerSupportPage />} />
+                </Route>
+
+                <Route
+                  element={
+                    <ProtectedRoute allowedRoles={[ROLES.TRAINEE, ROLES.TRAINER, ROLES.ADMIN]} />
+                  }
+                >
+                  <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
                 </Route>
 
                 <Route path="*" element={<NotFoundPage />} />
