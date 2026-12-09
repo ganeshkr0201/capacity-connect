@@ -1,5 +1,15 @@
 import { Router } from 'express';
-import { ROLES, createCourseSchema, updateCourseSchema, createAssessmentSchema } from '@capacity-connect/shared';
+import {
+  ROLES,
+  createCourseSchema,
+  updateCourseSchema,
+  createAssessmentSchema,
+  recordedLectureSchema,
+  livestreamSessionSchema,
+  lectureCommentSchema,
+  liveChatMessageSchema,
+} from '@capacity-connect/shared';
+import { generalLimiter } from '../../middleware/rateLimiter.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
@@ -21,6 +31,16 @@ import {
   createCourseResource,
   getCourseResources,
 } from '../resources/resource.controller.js';
+import {
+  addRecordedLecture,
+  deleteRecordedLecture,
+  upsertCourseLivestream,
+  getCourseLivestream,
+  listLectureComments,
+  createLectureComment,
+  listCourseChatMessages,
+  postCourseChatMessage,
+} from '../live/live.controller.js';
 
 export const courseRoutes = Router();
 
@@ -55,5 +75,21 @@ courseRoutes.post(
 );
 courseRoutes.get('/:courseId/resources', getCourseResources);
 
-// Lecture, livestream, and course-chat sub-routes are
-// mounted here in later stages as those modules land.
+const writeLimiter = process.env.NODE_ENV === 'test' ? (_req, _res, next) => next() : generalLimiter;
+
+courseRoutes.post(
+  '/:courseId/lectures',
+  authorize(ROLES.TRAINER, ROLES.ADMIN),
+  validate(recordedLectureSchema),
+  addRecordedLecture
+);
+courseRoutes.delete('/:courseId/lectures/:lessonId', authorize(ROLES.TRAINER, ROLES.ADMIN), deleteRecordedLecture);
+
+courseRoutes.put('/:courseId/livestream', authorize(ROLES.TRAINER, ROLES.ADMIN), validate(livestreamSessionSchema), upsertCourseLivestream);
+courseRoutes.get('/:courseId/livestream', getCourseLivestream);
+
+courseRoutes.get('/:courseId/lectures/:lessonId/comments', listLectureComments);
+courseRoutes.post('/:courseId/lectures/:lessonId/comments', writeLimiter, validate(lectureCommentSchema), createLectureComment);
+
+courseRoutes.get('/:courseId/chat', listCourseChatMessages);
+courseRoutes.post('/:courseId/chat', writeLimiter, validate(liveChatMessageSchema), postCourseChatMessage);

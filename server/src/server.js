@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { connectDatabase } from './config/database.js';
 import { env } from './config/environment.js';
 import { logger } from './config/logger.js';
+import { attachSocketServer } from './realtime/socket.js';
 
 async function bootstrap() {
   try {
@@ -12,6 +13,8 @@ async function bootstrap() {
     // Create Express app + HTTP server
     const app = createApp();
     const httpServer = http.createServer(app);
+    const io = attachSocketServer(httpServer, { corsOrigin: env.CORS_ORIGIN });
+    app.set('io', io);
 
     // Start server
     const server = httpServer.listen(env.PORT, () => {
