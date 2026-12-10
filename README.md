@@ -122,4 +122,4 @@ This endpoint checks whether the backend API is operational.
 
 ## 📄 License
 
-This project is developed as part of **Smart India Hackathon (SIH)** under problem statement **SIH26075**.
+This project is developed as part of **Smart India Hackathon (SIH)** under problem statement **SIH26075**..
