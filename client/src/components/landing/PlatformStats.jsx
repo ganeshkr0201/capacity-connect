@@ -1,84 +1,47 @@
-import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Button } from '@/components/ui';
+import { Button, Skeleton } from '@/components/ui';
 import { ROUTES } from '@/config/routes.js';
-import { PLATFORM_STATS } from '@/data/landing.js';
 import { ScrollReveal } from './ScrollReveal.jsx';
 
-function StatCounterTile({ item, startCount }) {
-  const prefersReduced =
-    typeof window !== 'undefined' &&
-    (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-  const [displayValue, setDisplayValue] = useState(startCount ? item.target : 0);
-
-  useEffect(() => {
-    if (!startCount || prefersReduced) return undefined;
-
-    let frameId = null;
-    const durationMs = 900;
-    const startTime = performance.now();
-
-    const tick = (now) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / durationMs);
-      const eased = 1 - (1 - progress) ** 3;
-      setDisplayValue(Math.round(item.target * eased));
-      if (progress < 1) {
-        frameId = requestAnimationFrame(tick);
-      }
-    };
-
-    frameId = requestAnimationFrame(tick);
-    return () => {
-      if (frameId !== null) cancelAnimationFrame(frameId);
-    };
-  }, [startCount, prefersReduced, item.target]);
-
-  const shownValue = prefersReduced ? item.target : displayValue;
-
-  return (
-    <div
-      className={`flex flex-col items-center justify-center rounded-2xl px-6 py-8 text-center ${item.tileBg}`}
-    >
-      <p className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-        {shownValue.toLocaleString()}
-        {item.suffix}
-      </p>
-      <p className="mt-2 text-sm font-medium text-ink-secondary">{item.label}</p>
-    </div>
-  );
-}
-
-export function PlatformStats({ isAuthenticated, workspaceRoute }) {
-  const sectionRef = useRef(null);
-  const [inView, setInView] = useState(
-    () => typeof IntersectionObserver === 'undefined'
-  );
-
-  useEffect(() => {
-    if (inView || !sectionRef.current || typeof IntersectionObserver === 'undefined') {
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setInView(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.2 }
-    );
-
-    observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, [inView]);
-
+export function PlatformStats({
+  metrics,
+  isLoading = false,
+  isError = false,
+  onRetry,
+  isAuthenticated,
+  workspaceRoute,
+}) {
   const ctaTo = isAuthenticated ? workspaceRoute : ROUTES.LOGIN;
+
+  const statTiles = [
+    {
+      id: 'courses',
+      value: metrics?.coursesCount ?? 0,
+      label: 'Published Courses',
+      tileBg: 'bg-[#FDECEF]',
+    },
+    {
+      id: 'assessments',
+      value: metrics?.assessmentsCount ?? 0,
+      label: 'Assessments',
+      tileBg: 'bg-[#EAF8FB]',
+    },
+    {
+      id: 'enrolled-users',
+      value: metrics?.enrolledUsersCount ?? 0,
+      label: 'Enrolled Users',
+      tileBg: 'bg-[#F1ECFC]',
+    },
+    {
+      id: 'skills-mapped',
+      value: metrics?.skillsCount ?? 0,
+      label: 'Skills Mapped',
+      tileBg: 'bg-[#FFF3E6]',
+    },
+  ];
 
   return (
     <section
-      ref={sectionRef}
       id="platform-stats"
       className="border-t border-slate-200 bg-surface py-16 lg:py-20"
     >
@@ -89,18 +52,51 @@ export function PlatformStats({ isAuthenticated, workspaceRoute }) {
               Built to measure real progress
             </h2>
             <p className="mt-3 text-base text-ink-secondary">
-              Numbers that show how Capacity Connect closes skill gaps.
+              Real-time platform metrics updated as courses, assessments, and enrollments grow.
             </p>
           </div>
         </ScrollReveal>
 
-        <ScrollReveal delayMs={80}>
+        {isLoading ? (
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {PLATFORM_STATS.map((item) => (
-              <StatCounterTile key={item.id} item={item} startCount={inView} />
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-8"
+              >
+                <Skeleton className="h-9 w-16" />
+                <Skeleton className="mt-3 h-4 w-28" />
+              </div>
             ))}
           </div>
-        </ScrollReveal>
+        ) : isError ? (
+          <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 text-center">
+            <p className="text-sm font-medium text-ink">
+              Unable to load live platform metrics right now.
+            </p>
+            {onRetry && (
+              <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
+                Retry
+              </Button>
+            )}
+          </div>
+        ) : (
+          <ScrollReveal delayMs={80}>
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {statTiles.map((item) => (
+                <div
+                  key={item.id}
+                  className={`flex flex-col items-center justify-center rounded-2xl px-6 py-8 text-center ${item.tileBg}`}
+                >
+                  <p className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+                    {Number(item.value).toLocaleString()}
+                  </p>
+                  <p className="mt-2 text-sm font-medium text-ink-secondary">{item.label}</p>
+                </div>
+              ))}
+            </div>
+          </ScrollReveal>
+        )}
 
         <div className="mt-10 flex justify-center">
           <Link to={ctaTo}>

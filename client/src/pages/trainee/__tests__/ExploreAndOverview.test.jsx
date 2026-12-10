@@ -187,4 +187,151 @@ describe('Step 2: ExploreCoursesPage & OverviewPage', () => {
       expect(screen.getByText('Weekend Live Clinics')).toBeInTheDocument();
     });
   });
+
+  it('OverviewPage News Section renders at most 4 live tech news items with thumbnails, fallback, and manual refresh', async () => {
+    const user = userEvent.setup();
+    apiClient.get.mockImplementation(async (url) => {
+      if (url === '/enrollments/me') {
+        return { data: { success: true, data: { enrollments: [] } } };
+      }
+      if (url === '/trainee/overview-meta') {
+        return { data: { success: true, data: { streakDays: 0, banners: [] } } };
+      }
+      if (url.startsWith('/news/tech')) {
+        return {
+          data: {
+            success: true,
+            data: {
+              items: [
+                {
+                  id: 'hn-1',
+                  title: 'React 19 Compiler Deep Dive',
+                  url: 'https://dev.to/example/react-19',
+                  thumbnailUrl: 'https://media.dev.to/react19.png',
+                  source: 'DEV Community',
+                  publishedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+                },
+                {
+                  id: 'hn-2',
+                  title: 'Node 22 Streams',
+                  url: 'https://dev.to/example/node-22',
+                  thumbnailUrl: null,
+                  source: 'DEV Community',
+                  publishedAt: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+                },
+                {
+                  id: 'hn-3',
+                  title: 'TypeScript vs JSDoc',
+                  url: 'https://dev.to/example/jsdoc',
+                  source: 'DEV Community',
+                  publishedAt: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+                },
+                {
+                  id: 'hn-4',
+                  title: 'Vite 6 Bundling',
+                  url: 'https://dev.to/example/vite-6',
+                  source: 'DEV Community',
+                  publishedAt: new Date(Date.now() - 40 * 60 * 1000).toISOString(),
+                },
+                {
+                  id: 'hn-5',
+                  title: 'Fifth Article Should Be Hidden',
+                  url: 'https://dev.to/example/fifth',
+                  source: 'DEV Community',
+                  publishedAt: new Date(Date.now() - 50 * 60 * 1000).toISOString(),
+                },
+              ],
+            },
+          },
+        };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    renderWithProviders(<OverviewPage />, '/trainee/overview');
+
+    const articleLink = await screen.findByRole('link', {
+      name: /react 19 compiler deep dive/i,
+    });
+    expect(articleLink).toHaveAttribute('href', 'https://dev.to/example/react-19');
+    expect(articleLink).toHaveAttribute('target', '_blank');
+    expect(articleLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    // No "Live" badge and no "DEV Community" source pill
+    expect(screen.queryByText(/^Live$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/DEV Community/i)).not.toBeInTheDocument();
+
+    // Capped at 4 items
+    expect(screen.queryByText('Fifth Article Should Be Hidden')).not.toBeInTheDocument();
+    const thumbs = screen.getAllByTestId('news-thumbnail');
+    expect(thumbs).toHaveLength(4);
+    expect(thumbs[0]).toHaveAttribute('src', 'https://media.dev.to/react19.png');
+    expect(thumbs[0]).toHaveAttribute('loading', 'lazy');
+    expect(thumbs[1].getAttribute('src')).toBeTruthy();
+
+    const refreshBtn = screen.getByRole('button', { name: /refresh tech news/i });
+    await user.click(refreshBtn);
+    await waitFor(() => {
+      expect(apiClient.get).toHaveBeenCalledWith('/news/tech?refresh=true');
+    });
+  });
+
+  it('removes AI sparkles/wording from ExploreCoursesPage and SkillGapAnalyzerCard and renders colorful Flaticon icons', async () => {
+    apiClient.get.mockImplementation(async (url) => {
+      if (url.startsWith('/courses')) {
+        return { data: { success: true, data: { courses: [] } } };
+      }
+      if (url === '/trainee/explore-meta') {
+        return { data: { success: true, data: { categories: [], testimonials: [] } } };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    renderWithProviders(<ExploreCoursesPage />, '/trainee/explore');
+
+    expect(await screen.findByText(/Structured Learning Tracks/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Competency-First Tracks/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI Skill Matcher/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Resume & Stack Course Match/i)).toBeInTheDocument();
+
+    const flaticonImgs = document.querySelectorAll('img[src*="cdn-icons-png.flaticon.com"]');
+    expect(flaticonImgs.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('renders CourseCard category label, tabular-nums enrolled count, and colorful Flaticon topic icon when thumbnail is absent', async () => {
+    apiClient.get.mockImplementation(async (url) => {
+      if (url.startsWith('/courses')) {
+        return {
+          data: {
+            success: true,
+            data: {
+              courses: [
+                {
+                  id: 'c-js',
+                  slug: 'js-beginners',
+                  title: 'JavaScript Fundamentals',
+                  category: 'JavaScript',
+                  duration: 12,
+                  enrolledCount: 25,
+                },
+              ],
+            },
+          },
+        };
+      }
+      if (url === '/trainee/explore-meta') {
+        return { data: { success: true, data: { categories: [], testimonials: [] } } };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    renderWithProviders(<ExploreCoursesPage />, '/trainee/explore');
+
+    expect(await screen.findByText('JavaScript Fundamentals')).toBeInTheDocument();
+    expect(screen.getAllByText('JavaScript').length).toBeGreaterThanOrEqual(2);
+    const enrolledText = screen.getByText('25 enrolled');
+    expect(enrolledText.className).toContain('tabular-nums');
+    const jsIcon = screen.getByAltText('JavaScript Fundamentals icon');
+    expect(jsIcon).toHaveAttribute('src', expect.stringContaining('cdn-icons-png.flaticon.com'));
+  });
 });

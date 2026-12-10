@@ -1,175 +1,253 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
-import { updateProfileSchema } from '@shared/schemas/user.schemas';
+import { ROLES } from '@capacity-connect/shared';
 import { AppShell } from '@/components/layout/AppShell.jsx';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Skeleton } from '@/components/ui';
+import { TraineeShell } from '@/components/trainee/TraineeShell.jsx';
+import { TrainerShell } from '@/components/trainer/TrainerShell.jsx';
+import { Card, CardContent, Skeleton } from '@/components/ui';
+import { ProfileView } from '@/components/profile/ProfileView.jsx';
+import {
+  EditAboutModal,
+  EditEducationModal,
+  EditExperienceModal,
+  EditOfficeHoursModal,
+  EditProfileModal,
+} from '@/components/profile/ProfileEditModals.jsx';
+import { PhotoUploadModal } from '@/components/profile/PhotoUploadModal.jsx';
 import { useAuth } from '@/context/AuthContext.jsx';
 import { apiClient } from '@/lib/api-client.js';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
 
+function RoleShell({ role, profilePercent, streakDays, title, children }) {
+  if (role === ROLES.TRAINEE) {
+    return (
+      <TraineeShell streakDays={streakDays} profilePercent={profilePercent}>
+        {children}
+      </TraineeShell>
+    );
+  }
+  if (role === ROLES.TRAINER) {
+    return <TrainerShell title={title}>{children}</TrainerShell>;
+  }
+  return <AppShell title={title}>{children}</AppShell>;
+}
+
 export function ProfilePage() {
   useDocumentTitle('Profile');
   const { user, setUser, logoutAll } = useAuth();
   const queryClient = useQueryClient();
+  const [activeModal, setActiveModal] = useState(null);
+  const [editingEntry, setEditingEntry] = useState(null);
 
-  const { data, isLoading } = useQuery({
-    queryKey: QUERY_KEYS.profileMe,
+  const { data: profile, isLoading, isError } = useQuery({
+    queryKey: QUERY_KEYS.profileMe(user?.id),
     queryFn: async () => {
-      const res = await apiClient.get('/users/me');
-      return res.data?.data?.user;
+      const res = await apiClient.get('/profiles/me');
+      return res.data?.data?.profile;
     },
   });
 
-  const profile = data || user;
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm({
-    resolver: zodResolver(updateProfileSchema),
-    defaultValues: {
-      firstName: profile?.firstName || '',
-      lastName: profile?.lastName || '',
-      bio: profile?.bio || '',
-      organization: profile?.organization || '',
-      designation: profile?.designation || '',
-    },
-  });
-
-  useEffect(() => {
-    if (profile) {
-      reset({
-        firstName: profile.firstName || '',
-        lastName: profile.lastName || '',
-        bio: profile.bio || '',
-        organization: profile.organization || '',
-        designation: profile.designation || '',
-      });
-    }
-  }, [profile, reset]);
-
-  const updateMutation = useMutation({
-    mutationFn: (payload) => apiClient.patch('/users/me', payload),
-    onSuccess: (res) => {
-      const updatedUser = res.data?.data?.user;
-      if (updatedUser && typeof setUser === 'function') {
-        setUser(updatedUser);
+  const syncProfileCache = (updatedProfile, successMessage) => {
+    if (updatedProfile) {
+      queryClient.setQueryData(QUERY_KEYS.profileMe(user?.id), updatedProfile);
+      if (typeof setUser === 'function') {
+        setUser((prev) => ({ ...(prev || {}), ...updatedProfile }));
       }
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profileMe });
-      toast.success('Profile updated.');
-    },
-    onError: (err) => {
-      toast.error(err?.response?.data?.error?.message || 'Unable to update profile.');
-    },
-  });
-
-  const onSubmit = (values) => {
-    updateMutation.mutate(values);
+    } else {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profileMe(user?.id) });
+    }
+    if (successMessage) toast.success(successMessage);
+    setActiveModal(null);
+    setEditingEntry(null);
   };
 
+  const handleMutationError = (err, fallback) => {
+    toast.error(err?.response?.data?.error?.message || fallback);
+  };
+
+  const updateProfileMutation = useMutation({
+    mutationFn: (payload) => apiClient.patch('/profiles/me', payload),
+    onSuccess: (res) => syncProfileCache(res.data?.data?.profile, 'Profile updated.'),
+    onError: (err) => handleMutationError(err, 'Unable to update profile.'),
+  });
+
+  const uploadPhotoMutation = useMutation({
+    mutationFn: (formData) =>
+      apiClient.post('/profiles/me/photo', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }),
+    onSuccess: (res) => syncProfileCache(res.data?.data?.profile, 'Profile photo updated.'),
+    onError: (err) => handleMutationError(err, 'Unable to upload photo.'),
+  });
+
+  const removePhotoMutation = useMutation({
+    mutationFn: () => apiClient.delete('/profiles/me/photo'),
+    onSuccess: (res) => syncProfileCache(res.data?.data?.profile, 'Profile photo removed.'),
+    onError: (err) => handleMutationError(err, 'Unable to remove photo.'),
+  });
+
+  const saveTimelineMutation = useMutation({
+    mutationFn: ({ type, data, entryId }) => {
+      const base = `/profiles/me/${type}`;
+      return entryId ? apiClient.patch(`${base}/${entryId}`, data) : apiClient.post(base, data);
+    },
+    onSuccess: (res) => syncProfileCache(res.data?.data?.profile, 'Saved successfully.'),
+    onError: (err) => handleMutationError(err, 'Unable to save entry.'),
+  });
+
+  const deleteTimelineMutation = useMutation({
+    mutationFn: ({ type, entryId }) => apiClient.delete(`/profiles/me/${type}/${entryId}`),
+    onSuccess: (res) => syncProfileCache(res.data?.data?.profile, 'Entry deleted.'),
+    onError: (err) => handleMutationError(err, 'Unable to delete entry.'),
+  });
+
+  const reorderTimelineMutation = useMutation({
+    mutationFn: ({ type, orderedIds }) =>
+      apiClient.patch(`/profiles/me/${type}/reorder`, { orderedIds }),
+    onSuccess: (res) => syncProfileCache(res.data?.data?.profile, 'Order updated.'),
+    onError: (err) => handleMutationError(err, 'Unable to reorder entries.'),
+  });
+
+  const activeProfile = profile || user;
+  const percent = activeProfile?.completeness?.percentage;
+  const streakDays = activeProfile?.stats?.dayStreak ?? 0;
+
   return (
-    <AppShell title="Your Profile" subtitle="Manage your personal details and active sessions.">
+    <RoleShell
+      role={user?.role}
+      profilePercent={percent}
+      streakDays={streakDays}
+      title="Profile"
+    >
       {isLoading ? (
         <Card>
-          <CardContent className="space-y-4 py-6">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-24 w-full" />
+          <CardContent className="space-y-4 py-8">
+            <Skeleton className="h-48 w-full" />
+            <Skeleton className="h-10 w-2/3" />
+            <Skeleton className="h-32 w-full" />
+          </CardContent>
+        </Card>
+      ) : isError && !activeProfile ? (
+        <Card>
+          <CardContent className="py-8 text-sm text-red-700">
+            Unable to load your profile right now. Please try again.
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle>Profile Details</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="First name"
-                    error={errors.firstName?.message}
-                    {...register('firstName')}
-                  />
-                  <Input
-                    label="Last name"
-                    error={errors.lastName?.message}
-                    {...register('lastName')}
-                  />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="Organization"
-                    placeholder="Department or organization"
-                    error={errors.organization?.message}
-                    {...register('organization')}
-                  />
-                  <Input
-                    label="Designation"
-                    placeholder="Your role or title"
-                    error={errors.designation?.message}
-                    {...register('designation')}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="profile-bio" className="mb-1.5 block text-sm font-medium text-ink">
-                    Bio
-                  </label>
-                  <textarea
-                    id="profile-bio"
-                    rows={3}
-                    placeholder="Short summary of your focus areas"
-                    className="block w-full rounded-[8px] border border-slate-200 bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-secondary/60 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
-                    {...register('bio')}
-                  />
-                  {errors.bio?.message && (
-                    <p className="mt-1 text-sm text-red-700" role="alert">
-                      {errors.bio.message}
-                    </p>
-                  )}
-                </div>
-                <div className="flex justify-end">
-                  <Button type="submit" variant="primary" isLoading={updateMutation.isPending}>
-                    Save changes
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
+        <>
+          <ProfileView
+            profile={activeProfile}
+            isOwner
+            onEditProfile={() => setActiveModal('profile')}
+            onChangePhoto={() => setActiveModal('photo')}
+            onEditAbout={() => setActiveModal('about')}
+            onAddExperience={() => {
+              setEditingEntry(null);
+              setActiveModal('experience');
+            }}
+            onEditExperience={(entry) => {
+              setEditingEntry(entry);
+              setActiveModal('experience');
+            }}
+            onDeleteExperience={(entry) =>
+              deleteTimelineMutation.mutate({ type: 'experience', entryId: entry.id })
+            }
+            onReorderExperience={(orderedIds) =>
+              reorderTimelineMutation.mutate({ type: 'experience', orderedIds })
+            }
+            onAddEducation={() => {
+              setEditingEntry(null);
+              setActiveModal('education');
+            }}
+            onEditEducation={(entry) => {
+              setEditingEntry(entry);
+              setActiveModal('education');
+            }}
+            onDeleteEducation={(entry) =>
+              deleteTimelineMutation.mutate({ type: 'education', entryId: entry.id })
+            }
+            onReorderEducation={(orderedIds) =>
+              reorderTimelineMutation.mutate({ type: 'education', orderedIds })
+            }
+            onEditOfficeHours={() => setActiveModal('officeHours')}
+            onUpdatePrivacy={(privacyPatch) => updateProfileMutation.mutate(privacyPatch)}
+            onLogoutAll={logoutAll}
+          />
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Account &amp; Security</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Email</span>
-                <span className="font-medium text-ink break-all">{profile?.email}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Role</span>
-                <Badge variant="primary">{profile?.role}</Badge>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Status</span>
-                <Badge variant={profile?.status}>{profile?.status}</Badge>
-              </div>
-              <div className="border-t border-slate-100 pt-4">
-                <Button variant="danger" className="w-full" onClick={() => logoutAll()}>
-                  Sign out of all devices
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+          {activeModal === 'profile' && (
+            <EditProfileModal
+              open
+              profile={activeProfile}
+              isSaving={updateProfileMutation.isPending}
+              onSave={(data) => updateProfileMutation.mutate(data)}
+              onClose={() => setActiveModal(null)}
+            />
+          )}
+
+          {activeModal === 'about' && (
+            <EditAboutModal
+              open
+              profile={activeProfile}
+              isSaving={updateProfileMutation.isPending}
+              onSave={(data) => updateProfileMutation.mutate(data)}
+              onClose={() => setActiveModal(null)}
+            />
+          )}
+
+          {activeModal === 'experience' && (
+            <EditExperienceModal
+              open
+              entry={editingEntry}
+              isSaving={saveTimelineMutation.isPending}
+              onSave={(data, entryId) =>
+                saveTimelineMutation.mutate({ type: 'experience', data, entryId })
+              }
+              onClose={() => {
+                setActiveModal(null);
+                setEditingEntry(null);
+              }}
+            />
+          )}
+
+          {activeModal === 'education' && (
+            <EditEducationModal
+              open
+              entry={editingEntry}
+              isSaving={saveTimelineMutation.isPending}
+              onSave={(data, entryId) =>
+                saveTimelineMutation.mutate({ type: 'education', data, entryId })
+              }
+              onClose={() => {
+                setActiveModal(null);
+                setEditingEntry(null);
+              }}
+            />
+          )}
+
+          {activeModal === 'officeHours' && (
+            <EditOfficeHoursModal
+              open
+              officeHours={activeProfile?.officeHours}
+              isSaving={updateProfileMutation.isPending}
+              onSave={(data) => updateProfileMutation.mutate(data)}
+              onClose={() => setActiveModal(null)}
+            />
+          )}
+
+          {activeModal === 'photo' && (
+            <PhotoUploadModal
+              open
+              hasPhoto={Boolean(activeProfile?.photoUrl)}
+              isUploading={uploadPhotoMutation.isPending || removePhotoMutation.isPending}
+              onUpload={(formData) => uploadPhotoMutation.mutate(formData)}
+              onRemove={() => removePhotoMutation.mutate()}
+              onClose={() => setActiveModal(null)}
+            />
+          )}
+        </>
       )}
-    </AppShell>
+    </RoleShell>
   );
 }
-export default ProfilePage;

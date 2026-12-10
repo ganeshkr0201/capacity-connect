@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
@@ -24,10 +25,13 @@ import { apiClient } from '@/lib/api-client.js';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
 import {
   ROUTES,
+  getTraineeCertificateRoute,
   getTraineeCourseRoute,
+  getTraineeExamRoute,
   getTraineeLearnRoute,
 } from '@/config/routes.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
+import { useAuth } from '@/context/AuthContext.jsx';
 import { cn } from '@/lib/cn.js';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
@@ -69,6 +73,7 @@ function normalizeModules(course) {
 export function TraineeLearnPage() {
   const { courseId, lessonId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsedModules, setCollapsedModules] = useState({});
@@ -81,17 +86,19 @@ export function TraineeLearnPage() {
   const [ratingLoadedFor, setRatingLoadedFor] = useState('');
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: QUERY_KEYS.learnState(courseId),
+    queryKey: QUERY_KEYS.learnState(courseId, user?.id),
     queryFn: async () => {
       const res = await apiClient.get(`/trainee/learn/${courseId}/state`);
       return res.data?.data;
     },
     enabled: Boolean(courseId),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const course = data?.course || null;
   const enrollment = data?.enrollment || null;
-  const progressByLesson = data?.progressByLesson || {};
+  const progressByLesson = useMemo(() => data?.progressByLesson || {}, [data?.progressByLesson]);
 
   const modules = useMemo(() => normalizeModules(course), [course]);
   const allLessons = useMemo(() => modules.flatMap((m) => m.lectures), [modules]);
@@ -123,6 +130,25 @@ export function TraineeLearnPage() {
     enabled: Boolean(courseId && activeLessonId && course),
   });
 
+  const { data: assessmentPayload } = useQuery({
+    queryKey: QUERY_KEYS.courseAssessments(courseId),
+    queryFn: async () => {
+      const res = await apiClient.get(`/courses/${courseId}/assessments`);
+      return res.data?.data;
+    },
+    enabled: Boolean(courseId && course),
+  });
+  const assessments = assessmentPayload?.assessments || [];
+
+  const { data: certStatus } = useQuery({
+    queryKey: ['trainee', 'certificate-status', courseId],
+    queryFn: async () => {
+      const res = await apiClient.get(`/trainee/certificates/${courseId}/status`);
+      return res.data?.data?.status || null;
+    },
+    enabled: Boolean(courseId && course),
+  });
+
   if (noteData && noteLoadedFor !== activeLessonId) {
     setNoteLoadedFor(activeLessonId);
     setNoteDraft(noteData.content || '');
@@ -137,8 +163,12 @@ export function TraineeLearnPage() {
     mutationFn: (payload) =>
       apiClient.patch(`/trainee/learn/${courseId}/lessons/${activeLessonId}/progress`, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.learnState(courseId) });
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.learnState(courseId, user?.id) });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments(user?.id) });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.traineeOverviewMeta(user?.id) });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profileMe(user?.id) });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.courseAssessments(courseId) });
+      queryClient.invalidateQueries({ queryKey: ['trainee', 'certificate-status', courseId] });
     },
   });
 
@@ -180,8 +210,28 @@ export function TraineeLearnPage() {
     return set;
   }, [enrollment?.completedLessons, progressByLesson]);
 
+  const activeLessonIndex = useMemo(
+    () => allLessons.findIndex((l) => l.id === activeLessonId),
+    [allLessons, activeLessonId]
+  );
+  const nextLesson =
+    activeLessonIndex >= 0 && activeLessonIndex < allLessons.length - 1
+      ? allLessons[activeLessonIndex + 1]
+      : null;
+
+  useEffect(() => {
+    if (!activeLessonId || typeof document === 'undefined') return;
+    const el = document.querySelector(`[data-lesson-id="${activeLessonId}"]`);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [activeLessonId]);
+
   const sidebarContent = (
-    <div className="flex h-full flex-col overflow-y-auto bg-trainee-surface p-4 space-y-4">
+    <div
+      data-testid="learn-module-sidebar-scroll"
+      className="flex-1 min-h-0 overflow-y-auto overscroll-contain scroll-smooth bg-trainee-surface p-4 pb-24 space-y-4"
+    >
       {modules.map((mod) => {
         const isCollapsed = Boolean(collapsedModules[mod.id]);
         const doneCount = mod.lectures.filter((l) => completedIds.has(l.id)).length;
@@ -214,7 +264,7 @@ export function TraineeLearnPage() {
             </div>
 
             {!isCollapsed && (
-              <ul className="space-y-1 p-2">
+              <ul className="space-y-1.5 p-2.5">
                 {mod.lectures.map((lec) => {
                   const isCurrent = lec.id === activeLessonId;
                   const isDone = completedIds.has(lec.id);
@@ -228,12 +278,13 @@ export function TraineeLearnPage() {
                       />
                       <button
                         type="button"
+                        data-lesson-id={lec.id}
                         onClick={() => {
                           setDrawerOpen(false);
                           navigate(getTraineeLearnRoute(courseId, lec.id));
                         }}
                         className={cn(
-                          'flex w-full items-start gap-2.5 rounded-[8px] px-2.5 py-2 text-left transition-colors',
+                          'flex w-full items-start gap-2.5 rounded-[8px] px-3 py-2.5 text-left transition-colors',
                           isCurrent
                             ? 'bg-trainee-primary-tint text-trainee-primary'
                             : 'hover:bg-slate-50 text-trainee-ink'
@@ -269,6 +320,62 @@ export function TraineeLearnPage() {
           </div>
         );
       })}
+
+      {/* Course Assessments below modules (locked until 100% completion) */}
+      {assessments.length > 0 && (() => {
+        const completion = assessmentPayload?.courseCompletion || certStatus || {};
+        const total = completion.totalLessons ?? allLessons.length;
+        const done = Math.max(completion.lessonsCompleted ?? 0, completedIds.size);
+        const unlocked =
+          Boolean(completion.allLessonsCompleted) || total === 0 || done >= total;
+        return (
+          <div className="rounded-[10px] border border-trainee-border bg-white p-3.5 space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-trainee-primary">
+              Course Assessments
+            </p>
+            <ul className="space-y-2">
+              {assessments.map((asmt) => {
+                const passMark = Math.max(80, asmt.passingScore || 80);
+                return (
+                  <li
+                    key={asmt.id}
+                    className="rounded-[8px] border border-trainee-border bg-page p-2.5 text-xs"
+                  >
+                    <p className="font-semibold text-trainee-ink">{asmt.title}</p>
+                    <p className="mt-0.5 text-[11px] text-trainee-muted">
+                      {asmt.questions?.length || 0} questions • {passMark}% pass mark
+                    </p>
+                    {unlocked ? (
+                      <Link
+                        to={getTraineeExamRoute(courseId)}
+                        onClick={() => setDrawerOpen(false)}
+                        className="mt-2 inline-flex w-full items-center justify-center rounded-[8px] bg-trainee-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-trainee-primary-dark"
+                      >
+                        Open Final Exam
+                      </Link>
+                    ) : (
+                      <div className="mt-2 space-y-1.5">
+                        <p className="text-[11px] text-amber-800">
+                          Complete all modules to unlock ({done} of {total} lessons completed).
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled
+                          className="w-full"
+                        >
+                          Exam Locked
+                        </Button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })()}
     </div>
   );
 
@@ -290,7 +397,7 @@ export function TraineeLearnPage() {
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <Logo variant="responsive" to={ROUTES.TRAINEE_OVERVIEW} />
+          <Logo variant="responsive" to={ROUTES.HOME} />
 
           <Link
             to={ROUTES.TRAINEE_MY_COURSES}
@@ -306,9 +413,9 @@ export function TraineeLearnPage() {
         </div>
       </header>
 
-      <div className="flex">
+      <div className="flex min-h-0">
         {/* Desktop Sidebar (~300px) */}
-        <aside className="hidden h-[calc(100vh-4rem)] w-[300px] shrink-0 border-r border-trainee-border bg-trainee-surface lg:sticky lg:top-16 lg:block">
+        <aside className="hidden h-[calc(100vh-4rem)] w-[300px] shrink-0 flex-col overflow-hidden border-r border-trainee-border bg-trainee-surface lg:sticky lg:top-16 lg:flex">
           {sidebarContent}
         </aside>
 
@@ -320,8 +427,8 @@ export function TraineeLearnPage() {
               aria-hidden="true"
               onClick={() => setDrawerOpen(false)}
             />
-            <aside className="fixed inset-y-0 left-0 z-50 w-[300px] border-r border-trainee-border bg-white shadow-xl">
-              <div className="flex justify-end p-2">
+            <aside className="fixed inset-y-0 left-0 z-50 flex w-[300px] flex-col overflow-hidden border-r border-trainee-border bg-white shadow-xl">
+              <div className="flex shrink-0 justify-end border-b border-trainee-border p-2">
                 <button
                   type="button"
                   aria-label="Close course modules"
@@ -381,15 +488,33 @@ export function TraineeLearnPage() {
                   courseId={courseId}
                   lesson={activeLesson}
                   onSubmitted={() => {
-                    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.learnState(courseId) });
-                    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments });
+                    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.learnState(courseId, user?.id) });
+                    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments(user?.id) });
+                    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.courseAssessments(courseId) });
+                    queryClient.invalidateQueries({ queryKey: ['trainee', 'certificate-status', courseId] });
                   }}
                 />
               ) : activeLesson ? (
                 <section className="space-y-4">
-                  <h2 className="text-lg font-bold text-trainee-ink">
-                    Lecture : {activeLesson.title}
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-lg font-bold text-trainee-ink">
+                      Lecture : {activeLesson.title}
+                    </h2>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      disabled={!nextLesson}
+                      onClick={() => {
+                        if (nextLesson) {
+                          navigate(getTraineeLearnRoute(courseId, nextLesson.id));
+                        }
+                      }}
+                    >
+                      <span>Next</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
 
                   <VideoLessonPlayer
                     src={`${API_BASE}/streams/${courseId}/${activeLessonId}`}
@@ -397,6 +522,8 @@ export function TraineeLearnPage() {
                     title={activeLesson.title}
                     initialPositionSeconds={lessonProgress.positionSeconds || 0}
                     durationSeconds={activeLesson.durationSeconds || 0}
+                    isCompleted={Boolean(completedIds.has(activeLessonId))}
+                    isSaving={progressMutation.isPending}
                     onProgress={(payload) => progressMutation.mutate(payload)}
                   />
 
@@ -519,6 +646,49 @@ export function TraineeLearnPage() {
                   </div>
                 </section>
               ) : null}
+
+              {/* Automated Certificate Section */}
+              {certStatus && (
+                <section
+                  aria-label="Course certificate"
+                  className="rounded-[12px] border border-trainee-border bg-trainee-surface p-6"
+                >
+                  {certStatus.eligible &&
+                  (certStatus.bestScore ?? 0) >= 80 &&
+                  certStatus.certificate ? (
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-start gap-3 text-sm">
+                        <Award className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+                        <div>
+                          <p className="font-semibold text-trainee-ink">
+                            Certificate unlocked ({certStatus.certificate.scorePercentage}%)
+                          </p>
+                          <p className="mt-0.5 text-xs text-trainee-muted">
+                            Credential ID: {certStatus.certificate.certificateCode}
+                          </p>
+                        </div>
+                      </div>
+                      <Link to={getTraineeCertificateRoute(courseId)}>
+                        <Button type="button" variant="primary" size="sm">
+                          View &amp; Download Certificate
+                        </Button>
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-3 text-sm text-trainee-muted">
+                      <Award className="mt-0.5 h-5 w-5 shrink-0 text-trainee-primary" aria-hidden="true" />
+                      <div>
+                        <p className="font-semibold text-trainee-ink">
+                          Certificate status: Not yet eligible
+                        </p>
+                        <p className="mt-0.5 text-xs">
+                          Complete all course lessons and score at least 80% on the course assessment to unlock your certificate.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
             </div>
           )}
         </main>

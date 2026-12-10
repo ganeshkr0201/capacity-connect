@@ -89,6 +89,10 @@ describe('Step 3: MyCoursesPage & SupportPage', () => {
     expect(await screen.findByText('Active Safety Course')).toBeInTheDocument();
     expect(screen.getByText('Completed Cloud Course')).toBeInTheDocument();
     expect(screen.getByText('Need assistance?')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /\+91 6205106008/i })).toHaveAttribute(
+      'href',
+      'tel:+916205106008'
+    );
     expect(screen.getByRole('button', { name: /request a callback/i })).toBeInTheDocument();
     expect(screen.getByText('Upcoming Events')).toBeInTheDocument();
     expect(
@@ -154,5 +158,119 @@ describe('Step 3: MyCoursesPage & SupportPage', () => {
     await user.click(screen.getByRole('tab', { name: 'My Issues' }));
     expect(await screen.findByText('Video buffering on Lesson 2')).toBeInTheDocument();
     expect(screen.getByText('Open')).toBeInTheDocument();
+  });
+
+  it('scopes traineeTickets query by userId so switching accounts in the same QueryClient never leaks previous user tickets', async () => {
+    const user = userEvent.setup();
+    const sharedQc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } },
+    });
+
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: { id: 'u-riya', firstName: 'Riya', lastName: 'Singh', role: ROLES.TRAINEE },
+      logout: vi.fn(),
+    });
+
+    apiClient.get.mockImplementation(async (url) => {
+      if (url === '/trainee/tickets') {
+        return {
+          data: {
+            success: true,
+            data: {
+              tickets: [{ id: 'tk-riya', subject: 'Riya private issue', status: 'Open' }],
+            },
+          },
+        };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    const { unmount } = render(
+      <QueryClientProvider client={sharedQc}>
+        <MemoryRouter initialEntries={['/trainee/support']}>
+          <SupportPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await user.click(screen.getByRole('tab', { name: 'My Issues' }));
+    expect(await screen.findByText('Riya private issue')).toBeInTheDocument();
+    unmount();
+
+    // Switch to Rishabh using the same QueryClient (simulating in-SPA account switch)
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: { id: 'u-rishabh', firstName: 'Rishabh', lastName: 'Singh', role: ROLES.TRAINEE },
+      logout: vi.fn(),
+    });
+    apiClient.get.mockImplementation(async (url) => {
+      if (url === '/trainee/tickets') {
+        return {
+          data: {
+            success: true,
+            data: {
+              tickets: [{ id: 'tk-rishabh', subject: 'Rishabh own issue', status: 'Open' }],
+            },
+          },
+        };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    render(
+      <QueryClientProvider client={sharedQc}>
+        <MemoryRouter initialEntries={['/trainee/support']}>
+          <SupportPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await user.click(screen.getByRole('tab', { name: 'My Issues' }));
+    expect(await screen.findByText('Rishabh own issue')).toBeInTheDocument();
+    expect(screen.queryByText('Riya private issue')).not.toBeInTheDocument();
+  });
+
+  it('renders ticket description, Resolved badge, and support replies under each issue in My Issues', async () => {
+    const user = userEvent.setup();
+    apiClient.get.mockImplementation(async (url) => {
+      if (url === '/trainee/tickets') {
+        return {
+          data: {
+            success: true,
+            data: {
+              tickets: [
+                {
+                  id: 'tk-resolved',
+                  subject: 'Testing - We can reply issue or not?',
+                  description: 'Need help with my certificate.',
+                  status: 'Resolved',
+                  createdAt: new Date().toISOString(),
+                  resolvedAt: new Date().toISOString(),
+                  replies: [
+                    {
+                      id: 'rep-1',
+                      senderRole: 'admin',
+                      senderName: 'Capacity Connect Support',
+                      message: 'Your certificate issue is resolved. Please refresh and download.',
+                      createdAt: new Date().toISOString(),
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    renderWithProviders(<SupportPage />, '/trainee/support');
+    await user.click(screen.getByRole('tab', { name: 'My Issues' }));
+
+    expect(await screen.findByText('Testing - We can reply issue or not?')).toBeInTheDocument();
+    expect(screen.getByText('Resolved')).toBeInTheDocument();
+    expect(screen.getByText('Need help with my certificate.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Your certificate issue is resolved. Please refresh and download.')
+    ).toBeInTheDocument();
   });
 });

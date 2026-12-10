@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
   ArrowDown,
@@ -11,7 +11,9 @@ import {
   Plus,
   Radio,
   Trash2,
+  Upload,
   Video,
+  Wand2,
 } from 'lucide-react';
 import {
   COURSE_STATUS,
@@ -19,6 +21,9 @@ import {
   LIVESTREAM_STATUS,
   createAssessmentSchema,
   createCourseSchema,
+  createResourceSchema,
+  parseAssessmentCsv,
+  parseBulkQuestionsText,
   recordedLectureSchema,
   updateCourseSchema,
 } from '@capacity-connect/shared';
@@ -93,6 +98,11 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
   const [newLessonAttachmentTitle, setNewLessonAttachmentTitle] = useState('');
   const [newLessonAttachmentUrl, setNewLessonAttachmentUrl] = useState('');
   const [newLessonPoints, setNewLessonPoints] = useState('50');
+  const [editingLesson, setEditingLesson] = useState(null);
+  const [editLessonTitle, setEditLessonTitle] = useState('');
+  const [editLessonVideoUrl, setEditLessonVideoUrl] = useState('');
+  const [editLessonDurationMin, setEditLessonDurationMin] = useState('10');
+  const [phasesStatusMessage, setPhasesStatusMessage] = useState('');
   const [newLessonAttempts, setNewLessonAttempts] = useState('2');
   const [newLessonDueDate, setNewLessonDueDate] = useState('');
   const [newLessonInstructions, setNewLessonInstructions] = useState('');
@@ -101,6 +111,7 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
   const [activeStudioTool, setActiveStudioTool] = useState(null);
   const [resourceTitle, setResourceTitle] = useState('');
   const [resourceUrl, setResourceUrl] = useState('');
+  const [resourceError, setResourceError] = useState('');
   const [lectureTitle, setLectureTitle] = useState('');
   const [lectureVideoUrl, setLectureVideoUrl] = useState('');
   const [lectureError, setLectureError] = useState('');
@@ -109,8 +120,12 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
   const [openCommentsLessonId, setOpenCommentsLessonId] = useState(null);
 
   const [assessmentTitle, setAssessmentTitle] = useState('');
+  const [passingScore, setPassingScore] = useState('80');
   const [questions, setQuestions] = useState([createEmptyQuestion()]);
   const [assessmentError, setAssessmentError] = useState('');
+  const [bulkQuestionsText, setBulkQuestionsText] = useState('');
+  const [importError, setImportError] = useState('');
+  const [csvDragActive, setCsvDragActive] = useState(false);
 
   const [liveTitle, setLiveTitle] = useState(course?.livestream?.title || '');
   const [liveYoutubeUrl, setLiveYoutubeUrl] = useState(course?.livestream?.youtubeUrl || '');
@@ -131,8 +146,17 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
     },
     onSuccess: (saved) => {
       toast.success(isNew ? 'Course created' : 'Course details saved');
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCourses });
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerOverview });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCoursesAll });
+      queryClient.invalidateQueries({ queryKey: ['trainer', 'overview'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.landingStats });
+      if (saved?.id) {
+        queryClient.invalidateQueries({ queryKey: ['learn', saved.id] });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.courseDetail(saved.id) });
+      }
+      if (saved?.slug) {
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.courseDetail(saved.slug) });
+      }
+      if (isNew) setActiveTab('modules');
       onSaved?.(saved);
     },
     onError: (err) => {
@@ -147,11 +171,24 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
     },
     onSuccess: (saved) => {
       toast.success('Modules & lessons saved');
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCourses });
+      setPhasesStatusMessage('Modules and lessons saved.');
+      if (saved?.phases) {
+        setPhases(normalizePhasesFromCourse(saved));
+      }
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCoursesAll });
+      queryClient.invalidateQueries({ queryKey: ['learn', course.id] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.courseDetail(course.id) });
+      if (course?.slug) {
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.courseDetail(course.slug) });
+      }
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.publishedCoursesAll });
+      queryClient.invalidateQueries({ queryKey: ['trainee', 'explore-meta'] });
       onSaved?.(saved);
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.error?.message || 'Unable to save modules');
+      const msg = err?.response?.data?.error?.message || 'Unable to save modules';
+      setPhasesStatusMessage(msg);
+      toast.error(msg);
     },
   });
 
@@ -162,8 +199,9 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
     },
     onSuccess: (saved) => {
       toast.success(`Course status updated to ${saved?.status || 'updated'}`);
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCourses });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCoursesAll });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.publishedCoursesAll });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.landingStats });
       onSaved?.(saved);
     },
     onError: (err) => {
@@ -175,12 +213,47 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
     mutationFn: () => apiClient.delete(`/courses/${course.id}`),
     onSuccess: () => {
       toast.success('Course deleted');
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCourses });
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerOverview });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCoursesAll });
+      queryClient.invalidateQueries({ queryKey: ['trainer', 'overview'] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.landingStats });
       onBack?.();
     },
     onError: (err) => {
       toast.error(err?.response?.data?.error?.message || 'Unable to delete course');
+    },
+  });
+
+  const { data: attachedResources = [] } = useQuery({
+    queryKey: QUERY_KEYS.courseResources(course?.id),
+    queryFn: async () => {
+      const res = await apiClient.get(`/courses/${course.id}/resources`);
+      return res.data?.data?.resources || [];
+    },
+    enabled: !isNew,
+  });
+
+  const { data: courseAssessments = [] } = useQuery({
+    queryKey: QUERY_KEYS.courseAssessments(course?.id),
+    queryFn: async () => {
+      const res = await apiClient.get(`/courses/${course.id}/assessments`);
+      return res.data?.data?.assessments || [];
+    },
+    enabled: !isNew,
+  });
+
+  const generateDescriptionMutation = useMutation({
+    mutationFn: (payload) => apiClient.post('/courses/generate-description', payload),
+    onSuccess: (res) => {
+      const gen = res.data?.data?.generatedDescription;
+      const pts = res.data?.data?.aboutPoints;
+      if (gen) setDescription(gen);
+      if (!whatYouLearnText.trim() && Array.isArray(pts) && pts.length > 0) {
+        setWhatYouLearnText(pts.map((p) => p.title || p).filter(Boolean).join('\n'));
+      }
+      toast.success('Course description generated');
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.error?.message || 'Unable to generate description');
     },
   });
 
@@ -190,9 +263,13 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
       toast.success('Resource attached');
       setResourceTitle('');
       setResourceUrl('');
+      setResourceError('');
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.courseResources(course.id) });
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.error?.message || 'Unable to attach resource');
+      const msg = err?.response?.data?.error?.message || 'Unable to attach resource';
+      setResourceError(msg);
+      toast.error(msg);
     },
   });
 
@@ -204,7 +281,7 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
       setLectureVideoUrl('');
       setLectureDesc('');
       setLectureError('');
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCourses });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCoursesAll });
     },
     onError: (err) => {
       const detail = err?.response?.data?.error?.details?.[0]?.message;
@@ -218,7 +295,7 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
     mutationFn: (lessonId) => apiClient.delete(`/courses/${course.id}/lectures/${lessonId}`),
     onSuccess: () => {
       toast.success('Lecture removed');
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCourses });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCoursesAll });
     },
     onError: (err) => {
       toast.error(err?.response?.data?.error?.message || 'Unable to remove lecture');
@@ -230,8 +307,12 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
     onSuccess: () => {
       toast.success('Assessment created');
       setAssessmentTitle('');
+      setPassingScore('80');
       setQuestions([createEmptyQuestion()]);
       setAssessmentError('');
+      setBulkQuestionsText('');
+      setImportError('');
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.courseAssessments(course.id) });
     },
     onError: (err) => {
       toast.error(err?.response?.data?.error?.message || 'Unable to create assessment');
@@ -243,7 +324,7 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
     onSuccess: () => {
       toast.success('Livestream saved');
       setLiveError('');
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCourses });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerCoursesAll });
     },
     onError: (err) => {
       setLiveError(err?.response?.data?.error?.message || 'Unable to save livestream');
@@ -265,6 +346,7 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
       thumbnailUrl: thumbnailUrl.trim() || null,
       description,
       aboutPoints,
+      ...(isNew && primaryModules.length > 0 ? { phases } : {}),
     };
 
     const schema = isNew ? createCourseSchema : updateCourseSchema;
@@ -362,13 +444,64 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
     setNewLessonAttachmentUrl('');
     setNewLessonDueDate('');
     setNewLessonInstructions('');
+    setPhasesStatusMessage('');
+  };
+
+  const handleStartEditLesson = (moduleId, lec) => {
+    setEditingLesson({ moduleId, lessonId: lec.id });
+    setEditLessonTitle(lec.title || '');
+    setEditLessonVideoUrl(lec.videoUrl || '');
+    setEditLessonDurationMin(String(Math.max(1, Math.round((lec.durationSeconds || 600) / 60))));
+    setPhasesStatusMessage('');
+  };
+
+  const handleUpdateLesson = () => {
+    if (!editingLesson) return;
+    const trimmedTitle = editLessonTitle.trim();
+    if (trimmedTitle.length < 2) {
+      toast.error('Lesson title must be at least 2 characters');
+      return;
+    }
+    const trimmedUrl = editLessonVideoUrl.trim();
+    if (trimmedUrl && !trimmedUrl.startsWith('/') && !trimmedUrl.startsWith('https://')) {
+      toast.error('Video URL must start with https:// or /');
+      return;
+    }
+    updateModules((mods) =>
+      mods.map((m) =>
+        m.id === editingLesson.moduleId
+          ? {
+              ...m,
+              lectures: (m.lectures || []).map((l) =>
+                l.id === editingLesson.lessonId
+                  ? {
+                      ...l,
+                      title: trimmedTitle,
+                      ...(l.type !== 'assignment'
+                        ? {
+                            videoUrl: trimmedUrl || null,
+                            durationSeconds: (Number(editLessonDurationMin) || 10) * 60,
+                          }
+                        : {}),
+                    }
+                  : l
+              ),
+            }
+          : m
+      )
+    );
+    setEditingLesson(null);
   };
 
   const handleSaveAssessment = () => {
+    const cleanedQuestions = questions.map((q) => ({
+      ...q,
+      options: q.options.map((o) => o.trim()).filter(Boolean),
+    }));
     const parsed = createAssessmentSchema.safeParse({
       title: assessmentTitle,
-      passingScore: 70,
-      questions,
+      passingScore: Number(passingScore) || 80,
+      questions: cleanedQuestions,
     });
     if (!parsed.success) {
       setAssessmentError(parsed.error.issues[0]?.message || 'Complete all assessment fields.');
@@ -376,6 +509,31 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
     }
     setAssessmentError('');
     addAssessmentMutation.mutate(parsed.data);
+  };
+
+  const applyImportedQuestions = (imported, errors) => {
+    if (errors.length > 0 && imported.length === 0) {
+      setImportError(errors[0]);
+      return;
+    }
+    if (imported.length === 0) {
+      setImportError('No valid questions found.');
+      return;
+    }
+    setImportError(errors[0] || '');
+    setQuestions((prev) => {
+      const hasOnlyBlank =
+        prev.length === 1 && !prev[0].prompt.trim() && prev[0].options.every((o) => !o.trim());
+      return hasOnlyBlank ? imported : [...prev, ...imported];
+    });
+    toast.success(`Imported ${imported.length} question${imported.length === 1 ? '' : 's'}`);
+  };
+
+  const handleCsvFile = async (file) => {
+    if (!file) return;
+    const text = await file.text();
+    const { questions: parsedQs, errors } = parseAssessmentCsv(text);
+    applyImportedQuestions(parsedQs, errors);
   };
 
   const isPublished = course?.status === COURSE_STATUS.PUBLISHED;
@@ -464,12 +622,32 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
           />
 
           <div>
-            <label
-              htmlFor="editor-description"
-              className="mb-1.5 block text-sm font-medium text-trainee-ink"
-            >
-              Description
-            </label>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="editor-description"
+                className="block text-sm font-medium text-trainee-ink"
+              >
+                Description
+              </label>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={!title.trim() || title.trim().length < 3}
+                isLoading={generateDescriptionMutation.isPending}
+                onClick={() =>
+                  generateDescriptionMutation.mutate({
+                    title: title.trim(),
+                    description: description.trim() || null,
+                    category: category.trim() || null,
+                    difficulty,
+                  })
+                }
+              >
+                <Wand2 className="h-3.5 w-3.5 text-trainee-primary" aria-hidden="true" />
+                <span>AI Generate Description</span>
+              </Button>
+            </div>
             <textarea
               id="editor-description"
               rows={4}
@@ -499,12 +677,75 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
 
           {detailsError && <p className="text-xs font-medium text-red-600">{detailsError}</p>}
 
+          {isNew && (
+            <div className="space-y-3 rounded-[10px] border border-trainee-border bg-page p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-trainee-ink">
+                    Course Modules ({primaryModules.length})
+                  </h3>
+                  <p className="text-xs text-trainee-muted">
+                    Add 1 to 10+ modules now, or add more anytime in Modules &amp; Lessons.
+                  </p>
+                </div>
+                <Button type="button" variant="secondary" size="sm" onClick={handleAddModule}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>Add module</span>
+                </Button>
+              </div>
+              {primaryModules.length > 0 && (
+                <div className="space-y-2">
+                  {primaryModules.map((mod, idx) => (
+                    <div key={mod.id} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        aria-label={`Initial module ${idx + 1} title`}
+                        value={mod.title}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          updateModules((mods) =>
+                            mods.map((m) => (m.id === mod.id ? { ...m, title: val } : m))
+                          );
+                        }}
+                        className="flex-1 rounded-[8px] border border-trainee-border bg-white px-3 py-2 text-sm text-trainee-ink"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Remove initial module ${idx + 1}`}
+                        onClick={() => handleRemoveModule(mod.id)}
+                        className="rounded p-1.5 text-trainee-muted hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex justify-end">
             <Button type="submit" isLoading={saveDetailsMutation.isPending}>
               {isNew ? 'Create course' : 'Save details'}
             </Button>
           </div>
         </form>
+      )}
+
+      {(activeTab === 'modules' || activeTab === 'settings') && isNew && (
+        <div className="rounded-[12px] border border-trainee-border bg-trainee-surface p-6 text-center space-y-3">
+          <h3 className="text-base font-bold text-trainee-ink">
+            Create the course in Details first
+          </h3>
+          <p className="mx-auto max-w-md text-sm text-trainee-muted">
+            Fill in the course title, category, and description in the Details tab and click{' '}
+            <strong>Create course</strong>. Once created, Modules, Recorded Lectures, Resources,
+            Assessments (bulk/CSV), and Publishing Settings unlock here.
+          </p>
+          <Button type="button" size="sm" onClick={() => setActiveTab('details')}>
+            Go to Details
+          </Button>
+        </div>
       )}
 
       {activeTab === 'modules' && !isNew && (
@@ -532,6 +773,15 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
                 </Button>
               </div>
             </div>
+
+            {phasesStatusMessage && (
+              <p
+                role="status"
+                className="rounded-[8px] border border-trainee-border bg-page px-3 py-2 text-xs font-medium text-trainee-ink"
+              >
+                {phasesStatusMessage}
+              </p>
+            )}
 
             {primaryModules.length === 0 ? (
               <p className="rounded-[8px] border border-dashed border-trainee-border p-6 text-center text-sm text-trainee-muted">
@@ -620,45 +870,113 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
 
                     {(mod.lectures || []).length > 0 && (
                       <ul className="divide-y divide-trainee-border rounded-[8px] border border-trainee-border bg-white">
-                        {mod.lectures.map((lec) => (
-                          <li
-                            key={lec.id}
-                            className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
-                          >
-                            <div className="flex items-center gap-2">
-                              {lec.type === 'assignment' ? (
-                                <ClipboardList className="h-4 w-4 text-trainee-primary" aria-hidden="true" />
-                              ) : (
-                                <Video className="h-4 w-4 text-trainee-primary" aria-hidden="true" />
+                        {mod.lectures.map((lec) => {
+                          const isEditingThis =
+                            editingLesson?.moduleId === mod.id &&
+                            editingLesson?.lessonId === lec.id;
+                          return (
+                            <li key={lec.id} className="space-y-2 px-3 py-2 text-sm">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2">
+                                  {lec.type === 'assignment' ? (
+                                    <ClipboardList
+                                      className="h-4 w-4 text-trainee-primary"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Video
+                                      className="h-4 w-4 text-trainee-primary"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span className="font-medium text-trainee-ink">{lec.title}</span>
+                                  <span className="text-xs text-trainee-muted">
+                                    {lec.type === 'assignment'
+                                      ? `${lec.maxPoints || 50} pts · ${lec.maxAttempts || 2} attempts`
+                                      : `${Math.round((lec.durationSeconds || 0) / 60)} min`}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <button
+                                    type="button"
+                                    aria-label={`Edit lesson ${lec.title}`}
+                                    onClick={() =>
+                                      isEditingThis
+                                        ? setEditingLesson(null)
+                                        : handleStartEditLesson(mod.id, lec)
+                                    }
+                                    className="text-xs font-medium text-trainee-primary hover:underline cursor-pointer"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Delete lesson ${lec.title}`}
+                                    onClick={() =>
+                                      updateModules((mods) =>
+                                        mods.map((m) =>
+                                          m.id === mod.id
+                                            ? {
+                                                ...m,
+                                                lectures: m.lectures.filter((l) => l.id !== lec.id),
+                                              }
+                                            : m
+                                        )
+                                      )
+                                    }
+                                    className="text-xs text-red-600 hover:underline cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              </div>
+
+                              {isEditingThis && (
+                                <div className="space-y-3 rounded-[8px] border border-trainee-border bg-page p-3">
+                                  <div className="grid gap-3 sm:grid-cols-2">
+                                    <Input
+                                      label="Edit lesson title"
+                                      value={editLessonTitle}
+                                      onChange={(e) => setEditLessonTitle(e.target.value)}
+                                    />
+                                    {lec.type !== 'assignment' && (
+                                      <>
+                                        <Input
+                                          label="Edit duration (minutes)"
+                                          type="number"
+                                          min={1}
+                                          value={editLessonDurationMin}
+                                          onChange={(e) => setEditLessonDurationMin(e.target.value)}
+                                        />
+                                        <div className="sm:col-span-2">
+                                          <Input
+                                            label="Edit video URL"
+                                            value={editLessonVideoUrl}
+                                            onChange={(e) => setEditLessonVideoUrl(e.target.value)}
+                                            placeholder="https://..."
+                                          />
+                                        </div>
+                                      </>
+                                    )}
+                                  </div>
+                                  <div className="flex justify-end gap-2">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => setEditingLesson(null)}
+                                    >
+                                      Cancel
+                                    </Button>
+                                    <Button type="button" size="sm" onClick={handleUpdateLesson}>
+                                      Update lesson
+                                    </Button>
+                                  </div>
+                                </div>
                               )}
-                              <span className="font-medium text-trainee-ink">{lec.title}</span>
-                              <span className="text-xs text-trainee-muted">
-                                {lec.type === 'assignment'
-                                  ? `${lec.maxPoints || 50} pts · ${lec.maxAttempts || 2} attempts`
-                                  : `${Math.round((lec.durationSeconds || 0) / 60)} min`}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              aria-label={`Delete lesson ${lec.title}`}
-                              onClick={() =>
-                                updateModules((mods) =>
-                                  mods.map((m) =>
-                                    m.id === mod.id
-                                      ? {
-                                          ...m,
-                                          lectures: m.lectures.filter((l) => l.id !== lec.id),
-                                        }
-                                      : m
-                                  )
-                                )
-                              }
-                              className="text-xs text-red-600 hover:underline"
-                            >
-                              Remove
-                            </button>
-                          </li>
-                        ))}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
 
@@ -820,30 +1138,72 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
                   <Input
                     label="Resource title"
                     value={resourceTitle}
-                    onChange={(e) => setResourceTitle(e.target.value)}
+                    onChange={(e) => {
+                      setResourceError('');
+                      setResourceTitle(e.target.value);
+                    }}
                     placeholder="Safety Handbook"
                   />
                   <Input
                     label="Resource URL"
                     value={resourceUrl}
-                    onChange={(e) => setResourceUrl(e.target.value)}
+                    onChange={(e) => {
+                      setResourceError('');
+                      setResourceUrl(e.target.value);
+                    }}
                     placeholder="https://..."
                   />
                 </div>
+                {resourceError && (
+                  <p role="alert" className="text-xs font-medium text-red-600">
+                    {resourceError}
+                  </p>
+                )}
                 <Button
                   type="button"
                   size="sm"
                   isLoading={addResourceMutation.isPending}
-                  onClick={() =>
-                    addResourceMutation.mutate({
+                  onClick={() => {
+                    const parsed = createResourceSchema.safeParse({
                       title: resourceTitle,
                       type: 'link',
                       url: resourceUrl,
-                    })
-                  }
+                    });
+                    if (!parsed.success) {
+                      setResourceError(
+                        parsed.error.issues[0]?.message || 'Enter a valid resource title and URL.'
+                      );
+                      return;
+                    }
+                    setResourceError('');
+                    addResourceMutation.mutate(parsed.data);
+                  }}
                 >
                   Save Resource
                 </Button>
+
+                {attachedResources.length > 0 && (
+                  <ul className="divide-y divide-trainee-border rounded-[8px] border border-trainee-border">
+                    {attachedResources.map((resItem) => (
+                      <li
+                        key={resItem.id || resItem._id}
+                        className="flex items-center justify-between gap-2 p-3 text-sm"
+                      >
+                        <span className="font-medium text-trainee-ink">{resItem.title}</span>
+                        {resItem.url ? (
+                          <a
+                            href={resItem.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-medium text-trainee-primary hover:underline"
+                          >
+                            Open link
+                          </a>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
 
@@ -951,12 +1311,104 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
 
             {activeStudioTool === 'quiz' && (
               <div className="space-y-4 border-t border-trainee-border pt-4">
-                <Input
-                  label="Assessment title"
-                  value={assessmentTitle}
-                  onChange={(e) => setAssessmentTitle(e.target.value)}
-                  placeholder="Module 1 Knowledge Check"
-                />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-trainee-border bg-trainee-primary-tint/60 px-3 py-2 text-xs font-semibold text-trainee-primary">
+                  <span>Minimum passing score: 80% (required for certification)</span>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    label="Assessment title"
+                    value={assessmentTitle}
+                    onChange={(e) => setAssessmentTitle(e.target.value)}
+                    placeholder="Module 1 Knowledge Check"
+                  />
+                  <Input
+                    label="Passing score (%)"
+                    type="number"
+                    min={80}
+                    max={100}
+                    value={passingScore}
+                    onChange={(e) => setPassingScore(e.target.value)}
+                  />
+                </div>
+
+                {/* Drag-and-Drop CSV & Bulk Paste Import */}
+                <div className="grid gap-4 rounded-[8px] border border-trainee-border bg-page p-4 sm:grid-cols-2">
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setCsvDragActive(true);
+                    }}
+                    onDragLeave={() => setCsvDragActive(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setCsvDragActive(false);
+                      const file = e.dataTransfer?.files?.[0];
+                      handleCsvFile(file);
+                    }}
+                    className={`flex flex-col items-center justify-center rounded-[8px] border border-dashed p-4 text-center ${
+                      csvDragActive
+                        ? 'border-trainee-primary bg-trainee-primary-tint'
+                        : 'border-trainee-border bg-white'
+                    }`}
+                  >
+                    <Upload className="h-5 w-5 text-trainee-primary" aria-hidden="true" />
+                    <p className="mt-1.5 text-xs font-semibold text-trainee-ink">
+                      Drag &amp; drop CSV or choose file
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-trainee-muted">
+                      question,option1,option2,option3,option4,correctOption
+                    </p>
+                    <input
+                      type="file"
+                      accept=".csv,text/csv"
+                      aria-label="Upload assessment CSV"
+                      onChange={(e) => handleCsvFile(e.target.files?.[0])}
+                      className="mt-2 block w-full text-xs text-trainee-muted"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="bulk-paste-questions"
+                      className="block text-xs font-semibold text-trainee-ink"
+                    >
+                      Bulk paste questions
+                    </label>
+                    <textarea
+                      id="bulk-paste-questions"
+                      rows={4}
+                      value={bulkQuestionsText}
+                      onChange={(e) => {
+                        setImportError('');
+                        setBulkQuestionsText(e.target.value);
+                      }}
+                      placeholder={'1. Question text?\nA) Option 1\nB) Option 2\nAnswer: A'}
+                      className="block w-full rounded-[8px] border border-trainee-border bg-white px-3 py-2 text-xs text-trainee-ink"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const { questions: parsedQs, errors } =
+                          parseBulkQuestionsText(bulkQuestionsText);
+                        applyImportedQuestions(parsedQs, errors);
+                        if (parsedQs.length > 0 && errors.length === 0) {
+                          setBulkQuestionsText('');
+                        }
+                      }}
+                    >
+                      Import pasted questions
+                    </Button>
+                  </div>
+                </div>
+                {importError && (
+                  <p role="alert" className="text-xs font-medium text-red-600">
+                    {importError}
+                  </p>
+                )}
+
                 {questions.map((q, qIndex) => (
                   <div
                     key={qIndex}
@@ -1017,6 +1469,22 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
                     Save Assessment
                   </Button>
                 </div>
+
+                {courseAssessments.length > 0 && (
+                  <ul className="divide-y divide-trainee-border rounded-[8px] border border-trainee-border">
+                    {courseAssessments.map((asmt) => (
+                      <li
+                        key={asmt.id}
+                        className="flex items-center justify-between gap-2 p-3 text-sm"
+                      >
+                        <span className="font-medium text-trainee-ink">{asmt.title}</span>
+                        <span className="text-xs text-trainee-muted">
+                          {asmt.questions?.length || 0} questions • {Math.max(80, asmt.passingScore || 80)}% pass
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
 
@@ -1100,6 +1568,39 @@ export function CourseEditorPanel({ course = null, onBack, onSaved }) {
             >
               {isPublished ? 'Move to draft' : 'Publish course'}
             </Button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-trainee-border pb-4">
+            <div>
+              <h3 className="text-base font-bold text-trainee-ink">Instructor signature</h3>
+              <p className="text-xs text-trainee-muted">
+                Upload a PNG, JPG, or WebP signature (up to 2 MB) to appear on student certificates.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                aria-label="Upload instructor signature"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const fd = new FormData();
+                  fd.append('signature', file);
+                  try {
+                    await apiClient.post('/profiles/me/signature', fd, {
+                      headers: { 'Content-Type': 'multipart/form-data' },
+                    });
+                    toast.success('Instructor signature uploaded');
+                  } catch (err) {
+                    toast.error(
+                      err?.response?.data?.error?.message || 'Unable to upload signature'
+                    );
+                  }
+                }}
+                className="text-xs text-trainee-muted file:mr-2 file:rounded-[8px] file:border file:border-trainee-border file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-trainee-primary"
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4">

@@ -8,7 +8,7 @@ import {
   LifeBuoy,
   LogOut,
   Menu,
-  Target,
+  PanelLeft,
   User,
   X,
 } from 'lucide-react';
@@ -21,7 +21,6 @@ export const TRAINER_SIDEBAR_ITEMS = [
   { label: 'Overview', to: ROUTES.TRAINER_DASHBOARD, icon: LayoutDashboard },
   { label: 'My Courses', to: ROUTES.TRAINER_COURSES, icon: BookOpen },
   { label: 'Submissions', to: ROUTES.TRAINER_SUBMISSIONS, icon: ClipboardCheck },
-  { label: 'Competencies', to: ROUTES.MANAGE_COMPETENCIES, icon: Target },
   { label: 'Support', to: ROUTES.TRAINER_SUPPORT, icon: LifeBuoy },
 ];
 
@@ -32,7 +31,7 @@ function TrainerSidebarContent({ onNavigate }) {
     <div className="flex h-full flex-col justify-between bg-trainee-surface px-4 py-6">
       <div>
         <div className="px-2">
-          <Logo variant="full" height={40} to={ROUTES.TRAINER_DASHBOARD} />
+          <Logo variant="full" height={40} to={ROUTES.HOME} />
         </div>
 
         <nav aria-label="Trainer navigation" className="mt-8 space-y-1.5">
@@ -72,6 +71,21 @@ function TrainerSidebarContent({ onNavigate }) {
 export function TrainerShell({ title, subtitle, actions = null, children }) {
   const { user, logout } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+    return window.matchMedia('(min-width: 1024px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const isSidebarVisible = isDesktop ? desktopSidebarOpen : drawerOpen;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -102,9 +116,11 @@ export function TrainerShell({ title, subtitle, actions = null, children }) {
   return (
     <div className="min-h-screen bg-page text-trainee-ink">
       {/* Desktop 256px sidebar */}
-      <aside className="hidden border-r border-trainee-border bg-trainee-surface lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-64">
-        <TrainerSidebarContent />
-      </aside>
+      {desktopSidebarOpen && (
+        <aside className="hidden border-r border-trainee-border bg-trainee-surface lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-64">
+          <TrainerSidebarContent />
+        </aside>
+      )}
 
       {/* Mobile drawer */}
       {drawerOpen && (
@@ -130,7 +146,7 @@ export function TrainerShell({ title, subtitle, actions = null, children }) {
         </div>
       )}
 
-      <div className="lg:pl-64">
+      <div className={desktopSidebarOpen ? 'lg:pl-64 transition-[padding] duration-200' : 'lg:pl-0 transition-[padding] duration-200'}>
         {/* 80px Top bar (no streak, profile nag, or Refer & Earn) */}
         <header className="sticky top-0 z-20 flex h-20 items-center justify-between gap-3 border-b border-trainee-border bg-trainee-surface px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
@@ -142,7 +158,18 @@ export function TrainerShell({ title, subtitle, actions = null, children }) {
             >
               <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </button>
-            <Logo variant="mark" height={32} to={ROUTES.TRAINER_DASHBOARD} className="lg:hidden" />
+            <button
+              type="button"
+              aria-label="Toggle sidebar"
+              aria-expanded={desktopSidebarOpen}
+              onClick={() => setDesktopSidebarOpen((v) => !v)}
+              className="hidden min-h-[40px] min-w-[40px] items-center justify-center rounded-[8px] border border-trainee-border bg-trainee-surface text-trainee-muted hover:bg-slate-50 hover:text-trainee-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-trainee-primary lg:inline-flex"
+            >
+              <PanelLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {!isSidebarVisible && (
+              <Logo variant="mark" height={34} to={ROUTES.HOME} />
+            )}
             <div className="min-w-0">
               {title && (
                 <h1 className="truncate text-lg font-bold tracking-tight text-trainee-ink">

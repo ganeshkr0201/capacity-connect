@@ -60,10 +60,8 @@ describe('TrainerDashboardPage', () => {
       'href',
       ROUTES.TRAINER_COURSES
     );
-    expect(screen.getByRole('link', { name: /Manage Competencies/i })).toHaveAttribute(
-      'href',
-      ROUTES.MANAGE_COMPETENCIES
-    );
+    expect(screen.queryByText(/Competencies/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Manage Competencies/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Edit Profile/i })).toHaveAttribute(
       'href',
       ROUTES.PROFILE

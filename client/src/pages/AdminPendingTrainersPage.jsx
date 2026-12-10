@@ -8,6 +8,7 @@ import { Badge, Button, Card, CardContent, EmptyState, Skeleton } from '@/compon
 import { apiClient } from '@/lib/api-client.js';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
+import { useAuth } from '@/context/AuthContext.jsx';
 
 const PAGE_LIMIT = 10;
 
@@ -32,7 +33,10 @@ function formatDate(isoString) {
 export function AdminPendingTrainersPage() {
   useDocumentTitle('Pending Trainers');
 
+  const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [directoryTab, setDirectoryTab] = useState('pending');
+  const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [conflictNotice, setConflictNotice] = useState('');
@@ -48,8 +52,35 @@ export function AdminPendingTrainersPage() {
   }, []);
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: QUERY_KEYS.pendingTrainers(page, PAGE_LIMIT),
+    queryKey: QUERY_KEYS.pendingTrainers(page, PAGE_LIMIT, user?.id),
     queryFn: () => fetchPendingTrainers(page, PAGE_LIMIT),
+  });
+
+  const {
+    data: usersData,
+    isLoading: usersLoading,
+    isError: usersError,
+    refetch: refetchUsers,
+  } = useQuery({
+    queryKey: QUERY_KEYS.adminUsers({ role: userRoleFilter }, user?.id),
+    enabled: directoryTab === 'users',
+    queryFn: async () => {
+      const params = userRoleFilter !== 'all' ? { role: userRoleFilter } : {};
+      const res = await apiClient.get('/admin/users', { params });
+      return res.data?.data?.users || [];
+    },
+  });
+
+  const userStatusMutation = useMutation({
+    mutationFn: ({ id, status }) => apiClient.patch(`/admin/users/${id}/status`, { status }),
+    onSuccess: (_res, vars) => {
+      toast.success(`User status updated to ${vars.status}.`);
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.error?.message || 'Unable to update user status.');
+    },
   });
 
   const statusMutation = useMutation({
@@ -59,7 +90,7 @@ export function AdminPendingTrainersPage() {
       setRejectTarget(null);
       const actionLabel = variables.status === USER_STATUS.ACTIVE ? 'approved' : 'rejected';
       toast.success(`Trainer ${actionLabel} successfully.`);
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.pendingTrainersAll });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.pendingTrainersAll(user?.id) });
     },
     onError: (error) => {
       setRejectTarget(null);
@@ -67,7 +98,7 @@ export function AdminPendingTrainersPage() {
         const message = 'Already processed by another admin';
         setConflictNotice(message);
         toast.error(message);
-        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.pendingTrainersAll });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.pendingTrainersAll(user?.id) });
         return;
       }
       toast.error(
@@ -84,8 +115,128 @@ export function AdminPendingTrainersPage() {
   return (
     <AppShell
       title="Pending Trainer Approvals"
-      subtitle="Review trainer registrations before granting course-authoring access."
+      subtitle="Review trainer registrations before granting course-authoring access, or manage registered users."
     >
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setDirectoryTab('pending')}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            directoryTab === 'pending'
+              ? 'bg-[#233A8C] text-white'
+              : 'border border-[#E3E8F0] bg-white text-ink-secondary hover:bg-slate-50'
+          }`}
+        >
+          Pending Trainers
+        </button>
+        <button
+          type="button"
+          onClick={() => setDirectoryTab('users')}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            directoryTab === 'users'
+              ? 'bg-[#233A8C] text-white'
+              : 'border border-[#E3E8F0] bg-white text-ink-secondary hover:bg-slate-50'
+          }`}
+        >
+          All Registered Users
+        </button>
+      </div>
+
+      {directoryTab === 'users' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2 rounded-[12px] border border-[#E3E8F0] bg-white p-4">
+            {['all', 'trainee', 'trainer', 'admin'].map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setUserRoleFilter(r)}
+                className={`rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors ${
+                  userRoleFilter === r
+                    ? 'bg-[#233A8C] text-white'
+                    : 'bg-slate-100 text-ink-secondary hover:bg-slate-200'
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+
+          {usersLoading ? (
+            <Skeleton className="h-48 w-full rounded-[12px]" />
+          ) : usersError ? (
+            <Card className="border-red-200 bg-red-50">
+              <CardContent className="p-6">
+                <p className="text-sm font-medium text-red-800">Unable to load registered users.</p>
+                <Button variant="secondary" size="sm" className="mt-3" onClick={() => refetchUsers()}>
+                  Retry
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (usersData || []).length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No users found"
+              description="No accounts match the selected role filter."
+            />
+          ) : (
+            <Card className="overflow-hidden border-[#E3E8F0] shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead className="border-b border-[#E3E8F0] bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                    <tr>
+                      <th scope="col" className="px-5 py-3">User</th>
+                      <th scope="col" className="px-5 py-3">Role</th>
+                      <th scope="col" className="px-5 py-3">Status</th>
+                      <th scope="col" className="px-5 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E3E8F0] bg-white">
+                    {(usersData || []).map((u) => {
+                      const isSelf = u.id === user?.id;
+                      const isSuspended = u.status === USER_STATUS.SUSPENDED;
+                      return (
+                        <tr key={u.id} className="hover:bg-slate-50/60">
+                          <td className="px-5 py-3.5">
+                            <p className="font-medium text-ink">
+                              {`${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email}
+                            </p>
+                            <p className="text-xs text-ink-secondary">{u.email}</p>
+                          </td>
+                          <td className="px-5 py-3.5 capitalize text-ink-secondary">{u.role}</td>
+                          <td className="px-5 py-3.5">
+                            <Badge variant={u.status}>{u.status}</Badge>
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            {isSelf ? (
+                              <span className="text-xs text-ink-secondary">Current admin</span>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={isSuspended ? 'primary' : 'secondary'}
+                                disabled={userStatusMutation.isPending}
+                                onClick={() =>
+                                  userStatusMutation.mutate({
+                                    id: u.id,
+                                    status: isSuspended ? USER_STATUS.ACTIVE : USER_STATUS.SUSPENDED,
+                                  })
+                                }
+                              >
+                                {isSuspended ? 'Activate' : 'Suspend'}
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </div>
+      ) : (
+        <>
       {conflictNotice && (
         <div
           role="alert"
@@ -321,6 +472,8 @@ export function AdminPendingTrainersPage() {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </AppShell>
   );

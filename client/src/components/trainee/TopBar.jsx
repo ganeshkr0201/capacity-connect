@@ -5,21 +5,22 @@ import {
   ArrowRight,
   ChevronDown,
   Flame,
-  Gift,
   Info,
   LogOut,
   Menu,
+  PanelLeft,
   User,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
 import { Logo } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext.jsx';
 import { ROUTES } from '@/config/routes.js';
-import { SITE } from '@/config/site.js';
 
 export function TopBar({
   streakDays = 0,
   profilePercent = 100,
+  sidebarOpen = true,
+  showCompactLogo = false,
+  onToggleSidebar,
   onOpenDrawer,
 }) {
   const { user, logout } = useAuth();
@@ -55,8 +56,8 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 flex h-20 items-center justify-between gap-3 border-b border-trainee-border bg-trainee-surface px-4 sm:px-6 lg:px-8">
-      <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+    <header className="sticky top-0 z-20 grid h-20 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-trainee-border bg-trainee-surface px-4 sm:px-6 lg:px-8">
+      <div className="flex min-w-0 items-center justify-self-start gap-3 sm:gap-4">
         <button
           type="button"
           aria-label="Open navigation drawer"
@@ -65,10 +66,26 @@ export function TopBar({
         >
           <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </button>
-        <Logo variant="mark" height={32} to={ROUTES.TRAINEE_OVERVIEW} className="lg:hidden" />
+        {onToggleSidebar && (
+          <button
+            type="button"
+            aria-label="Toggle sidebar"
+            aria-expanded={sidebarOpen}
+            onClick={onToggleSidebar}
+            className="hidden min-h-[40px] min-w-[40px] items-center justify-center rounded-[8px] border border-trainee-border bg-trainee-surface text-trainee-muted hover:bg-slate-50 hover:text-trainee-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-trainee-primary lg:inline-flex"
+          >
+            <PanelLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
+        {showCompactLogo && (
+          <Logo variant="mark" height={34} to={ROUTES.HOME} />
+        )}
 
         {/* Day streak */}
-        <div className="relative flex items-center gap-1.5 rounded-full border border-trainee-border bg-trainee-surface px-3 py-1.5 text-sm font-medium text-trainee-ink">
+        <div
+          aria-label={`${streakDays} day streak`}
+          className="relative flex items-center gap-1.5 rounded-full border border-trainee-border bg-trainee-surface px-3 py-1.5 text-sm font-medium text-trainee-ink"
+        >
           <Flame className="h-4 w-4 text-trainee-primary" strokeWidth={1.75} aria-hidden="true" />
           <span>{streakDays}</span>
           <span className="hidden sm:inline text-xs text-trainee-muted">day streak</span>
@@ -89,8 +106,13 @@ export function TopBar({
             </div>
           )}
         </div>
+      </div>
 
-        {/* Profile completion prompt (hidden at 100%) */}
+      {/* Profile completion prompt (centered regardless of sidebar state; hidden at 100%) */}
+      <div
+        data-testid="profile-completion-banner"
+        className="justify-self-center"
+      >
         {clampedPercent < 100 && (
           <div className="hidden md:flex items-center gap-3 rounded-[8px] border border-trainee-border bg-trainee-primary-tint px-3 py-1.5">
             <AlertTriangle
@@ -122,16 +144,7 @@ export function TopBar({
         )}
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3">
-        <button
-          type="button"
-          onClick={() => toast.success(`Share ${SITE.name} with peers to unlock referral perks.`)}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-[8px] border border-trainee-border bg-trainee-surface px-3 py-1.5 text-sm font-medium text-trainee-ink transition-colors hover:bg-trainee-primary-tint hover:text-trainee-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-trainee-primary"
-        >
-          <Gift className="h-4 w-4 text-trainee-primary" strokeWidth={1.75} aria-hidden="true" />
-          <span className="hidden sm:inline">Refer &amp; Earn</span>
-        </button>
-
+      <div className="flex items-center justify-self-end gap-2 sm:gap-3">
         <div className="relative" ref={menuRef}>
           <button
             type="button"

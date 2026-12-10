@@ -4,6 +4,9 @@ import {
   BookOpen,
   ChevronDown,
   GraduationCap,
+  Image as ImageIcon,
+  LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Menu,
   TrendingUp,
@@ -23,6 +26,9 @@ const ICON_MAP = {
   userCheck: UserCheck,
   user: User,
   trendingUp: TrendingUp,
+  image: ImageIcon,
+  layoutDashboard: LayoutDashboard,
+  lifeBuoy: LifeBuoy,
 };
 
 export function AppShell({ title, subtitle, children }) {

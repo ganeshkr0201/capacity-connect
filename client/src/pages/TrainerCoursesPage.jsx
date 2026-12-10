@@ -6,20 +6,24 @@ import { TrainerShell } from '@/components/trainer/TrainerShell.jsx';
 import { CourseEditorPanel } from '@/components/trainer/CourseEditorPanel.jsx';
 import { Badge, Button, EmptyState, Skeleton } from '@/components/ui';
 import { apiClient } from '@/lib/api-client.js';
+import { useAuth } from '@/context/AuthContext.jsx';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
 
 export function TrainerCoursesPage() {
   useDocumentTitle('My Courses — Trainer');
+  const { user } = useAuth();
   const [editingCourse, setEditingCourse] = useState(null);
   const [creatingNew, setCreatingNew] = useState(false);
 
   const { data: courses = [], isLoading, isError, refetch } = useQuery({
-    queryKey: QUERY_KEYS.trainerCourses,
+    queryKey: QUERY_KEYS.trainerCourses(user?.id),
     queryFn: async () => {
       const res = await apiClient.get('/courses/mine');
       return res.data?.data?.courses || [];
     },
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const activeCourse = editingCourse
@@ -49,6 +53,7 @@ export function TrainerCoursesPage() {
     >
       {creatingNew || activeCourse ? (
         <CourseEditorPanel
+          key={creatingNew ? 'new' : activeCourse?.id}
           course={creatingNew ? null : activeCourse}
           onBack={() => {
             setCreatingNew(false);

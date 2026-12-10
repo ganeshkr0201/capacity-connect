@@ -9,6 +9,8 @@ import { Badge, Button, EmptyState, Input, Skeleton } from '@/components/ui';
 import { apiClient } from '@/lib/api-client.js';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
+import { useTraineeStreak } from '@/hooks/useTraineeStreak.js';
+import { useAuth } from '@/context/AuthContext.jsx';
 
 const CORE_FAQS = [
   {
@@ -54,6 +56,8 @@ const EXTRA_FAQS = [
 
 export function SupportPage() {
   useDocumentTitle('Support');
+  const { user } = useAuth();
+  const streakDays = useTraineeStreak();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState('help');
   const [search, setSearch] = useState('');
@@ -68,7 +72,7 @@ export function SupportPage() {
     isError: ticketsError,
     refetch: refetchTickets,
   } = useQuery({
-    queryKey: QUERY_KEYS.traineeTickets,
+    queryKey: QUERY_KEYS.traineeTickets(user?.id),
     queryFn: async () => {
       try {
         const res = await apiClient.get('/trainee/tickets');
@@ -87,7 +91,7 @@ export function SupportPage() {
       setSubject('');
       setDescription('');
       setContactOpen(false);
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.traineeTickets });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.traineeTickets(user?.id) });
     },
     onError: (err) =>
       toast.error(err?.response?.data?.error?.message || 'Unable to submit support ticket.'),
@@ -110,7 +114,7 @@ export function SupportPage() {
   }, [tickets, search]);
 
   return (
-    <TraineeShell>
+    <TraineeShell streakDays={streakDays}>
       {/* 1. Segmented control + search */}
       <div className="flex flex-col justify-between gap-4 rounded-[12px] border border-trainee-border bg-trainee-surface p-4 sm:flex-row sm:items-center">
         <SegmentedTabs
@@ -264,27 +268,63 @@ export function SupportPage() {
               {filteredTickets.map((ticket) => (
                 <li
                   key={ticket.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-trainee-border bg-trainee-surface p-4"
+                  className="space-y-3 rounded-[12px] border border-trainee-border bg-trainee-surface p-4 text-left"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-trainee-ink">{ticket.subject}</p>
-                    {ticket.createdAt && (
-                      <p className="mt-0.5 text-xs text-trainee-muted">
-                        {new Date(ticket.createdAt).toLocaleDateString()}
-                      </p>
-                    )}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-trainee-ink">{ticket.subject}</p>
+                      {ticket.createdAt && (
+                        <p className="mt-0.5 text-xs text-trainee-muted">
+                          {new Date(ticket.createdAt).toLocaleDateString()}
+                        </p>
+                      )}
+                    </div>
+                    <Badge
+                      variant={
+                        ticket.status === 'Resolved'
+                          ? 'active'
+                          : ticket.status === 'In progress'
+                            ? 'primary'
+                            : 'neutral'
+                      }
+                    >
+                      {ticket.status}
+                    </Badge>
                   </div>
-                  <Badge
-                    variant={
-                      ticket.status === 'Resolved'
-                        ? 'active'
-                        : ticket.status === 'In progress'
-                          ? 'primary'
-                          : 'neutral'
-                    }
-                  >
-                    {ticket.status}
-                  </Badge>
+
+                  {ticket.description && (
+                    <p className="whitespace-pre-line text-sm text-trainee-muted">
+                      {ticket.description}
+                    </p>
+                  )}
+
+                  {Array.isArray(ticket.replies) && ticket.replies.length > 0 && (
+                    <div className="space-y-2 border-t border-trainee-border pt-3">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-trainee-primary">
+                        Support Replies
+                      </p>
+                      <div className="space-y-2">
+                        {ticket.replies.map((reply, idx) => (
+                          <div
+                            key={reply.id || idx}
+                            className="rounded-[8px] border border-trainee-border bg-page p-3 text-sm"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-trainee-muted">
+                              <span className="font-semibold text-trainee-ink">
+                                {reply.senderName || 'Capacity Connect Support'}
+                              </span>
+                              {reply.createdAt && (
+                                <span>{new Date(reply.createdAt).toLocaleDateString()}</span>
+                              )}
+                            </div>
+                            <p className="mt-1 whitespace-pre-line text-sm text-trainee-ink">
+                              {reply.message}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

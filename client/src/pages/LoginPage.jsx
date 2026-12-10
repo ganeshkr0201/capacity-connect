@@ -7,7 +7,7 @@ import { loginSchema } from '@shared/schemas/auth.schemas';
 import { Button, Input, Logo } from '@/components/ui';
 import { PendingApprovalNotice } from '@/components/auth/PendingApprovalNotice.jsx';
 import { useAuth } from '@/context/AuthContext.jsx';
-import { ROUTES, getRoleHomeRoute } from '@/config/routes.js';
+import { ROUTES, getRoleHomeRoute, isRouteAllowedForRole } from '@/config/routes.js';
 import { SITE } from '@/config/site.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
 
@@ -85,8 +85,11 @@ export function LoginPage() {
     setServerError('');
     try {
       const payload = await login(values);
+      const role = payload?.user?.role;
       const fromPath = location.state?.from?.pathname;
-      const target = fromPath || getRoleHomeRoute(payload?.user?.role);
+      const target = isRouteAllowedForRole(fromPath, role)
+        ? fromPath
+        : getRoleHomeRoute(role);
       navigate(target, { replace: true });
     } catch (error) {
       const mapped = mapLoginError(error);

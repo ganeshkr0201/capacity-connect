@@ -9,6 +9,7 @@ import { Badge, Button, EmptyState, Input, Skeleton } from '@/components/ui';
 import { apiClient } from '@/lib/api-client.js';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
+import { useAuth } from '@/context/AuthContext.jsx';
 
 const TRAINER_FAQS = [
   {
@@ -33,6 +34,7 @@ const TRAINER_FAQS = [
 
 export function TrainerSupportPage() {
   useDocumentTitle('Trainer Support');
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('faqs');
   const [searchTerm, setSearchTerm] = useState('');
@@ -40,7 +42,7 @@ export function TrainerSupportPage() {
   const [message, setMessage] = useState('');
 
   const { data: tickets = [], isLoading: ticketsLoading } = useQuery({
-    queryKey: QUERY_KEYS.trainerTickets,
+    queryKey: QUERY_KEYS.trainerTickets(user?.id),
     queryFn: async () => {
       const res = await apiClient.get('/trainer/tickets');
       return res.data?.data?.tickets || [];
@@ -53,7 +55,7 @@ export function TrainerSupportPage() {
       toast.success('Support ticket created');
       setSubject('');
       setMessage('');
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerTickets });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerTickets(user?.id) });
     },
     onError: (err) => {
       toast.error(err?.response?.data?.message || 'Unable to submit ticket');
@@ -73,8 +75,7 @@ export function TrainerSupportPage() {
     if (!subject.trim() || !message.trim()) return;
     createTicketMutation.mutate({
       subject: subject.trim(),
-      message: message.trim(),
-      category: 'trainer-support',
+      description: message.trim(),
     });
   };
 
@@ -175,14 +176,41 @@ export function TrainerSupportPage() {
               ) : (
                 <ul className="divide-y divide-trainee-border">
                   {tickets.map((t) => (
-                    <li key={t.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                      <div>
-                        <p className="font-semibold text-trainee-ink">{t.subject}</p>
-                        <p className="text-xs text-trainee-muted">{t.message}</p>
+                    <li key={t.id} className="space-y-2.5 py-3 text-left text-sm">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-trainee-ink">{t.subject}</p>
+                          <p className="mt-0.5 whitespace-pre-line text-xs text-trainee-muted">
+                            {t.description || t.message}
+                          </p>
+                        </div>
+                        <Badge
+                          variant={
+                            t.status === 'Resolved'
+                              ? 'active'
+                              : t.status === 'In progress'
+                                ? 'primary'
+                                : 'neutral'
+                          }
+                        >
+                          {t.status}
+                        </Badge>
                       </div>
-                      <Badge variant={t.status === 'resolved' ? 'success' : 'primary'}>
-                        {t.status}
-                      </Badge>
+                      {Array.isArray(t.replies) && t.replies.length > 0 && (
+                        <div className="space-y-1.5 rounded-[8px] border border-trainee-border bg-page p-3">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-trainee-primary">
+                            Support Replies
+                          </p>
+                          {t.replies.map((reply, idx) => (
+                            <div key={reply.id || idx} className="text-xs text-trainee-ink">
+                              <span className="font-semibold">
+                                {reply.senderName || 'Capacity Connect Support'}:{' '}
+                              </span>
+                              <span className="whitespace-pre-line">{reply.message}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>

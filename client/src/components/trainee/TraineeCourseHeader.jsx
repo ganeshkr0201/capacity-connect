@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ChevronDown, Gift, LogOut, Search, User } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { ChevronDown, LogOut, Search, User } from 'lucide-react';
 import { Logo } from '@/components/ui';
 import { ROUTES } from '@/config/routes.js';
-import { SITE } from '@/config/site.js';
 import { useAuth } from '@/context/AuthContext.jsx';
 
 const COURSE_MENUS = [
@@ -33,7 +31,7 @@ export function TraineeCourseHeader() {
     <header className="sticky top-0 z-30 border-b border-trainee-border bg-trainee-surface">
       <div className="mx-auto flex h-20 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-6">
-          <Logo variant="responsive" to={ROUTES.TRAINEE_OVERVIEW} />
+          <Logo variant="responsive" to={ROUTES.HOME} />
 
           <nav aria-label="Course categories" className="hidden items-center gap-1 lg:flex">
             {COURSE_MENUS.map((menu) => {
@@ -67,15 +65,6 @@ export function TraineeCourseHeader() {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => toast.success(`Share ${SITE.name} with peers to unlock referral perks.`)}
-            className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-[8px] border border-trainee-border px-3 py-1.5 text-sm font-medium text-trainee-ink hover:bg-trainee-primary-tint hover:text-trainee-primary"
-          >
-            <Gift className="h-4 w-4 text-trainee-primary" strokeWidth={1.75} aria-hidden="true" />
-            <span>Refer &amp; Earn</span>
-          </button>
-
           <form onSubmit={handleSearch} className="relative hidden md:block">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-trainee-muted"

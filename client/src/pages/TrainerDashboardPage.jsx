@@ -11,7 +11,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
 
 function StatCard({ label, value, icon: Icon, isLoading }) {
   return (
-    <div className="rounded-[12px] border border-trainee-border bg-trainee-surface p-5">
+    <div className="rounded-[12px] border border-[#E3E8F0] bg-trainee-surface p-5 shadow-xs transition-colors hover:border-[#233A8C]/30">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium text-trainee-muted">{label}</p>
         <span className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-trainee-primary-tint text-trainee-primary">
@@ -21,7 +21,9 @@ function StatCard({ label, value, icon: Icon, isLoading }) {
       {isLoading ? (
         <Skeleton className="mt-3 h-8 w-16 rounded-[8px]" />
       ) : (
-        <p className="mt-2 text-2xl font-bold tracking-tight text-trainee-ink">{value}</p>
+        <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-trainee-ink">
+          {value}
+        </p>
       )}
     </div>
   );
@@ -33,7 +35,7 @@ export function TrainerDashboardPage() {
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email;
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: QUERY_KEYS.trainerOverview,
+    queryKey: QUERY_KEYS.trainerOverview(user?.id),
     queryFn: async () => {
       const res = await apiClient.get('/trainer/overview');
       return res.data?.data ?? null;
@@ -156,17 +158,12 @@ export function TrainerDashboardPage() {
           <div className="rounded-[12px] border border-trainee-border bg-trainee-surface p-5">
             <h2 className="text-base font-bold text-trainee-ink">Course Authoring</h2>
             <p className="mt-1.5 text-xs leading-relaxed text-trainee-muted">
-              Create, publish, and manage your courses, modules, and competency frameworks.
+              Create, publish, and manage your courses, modules, and assessments.
             </p>
             <div className="mt-4 flex flex-wrap gap-2.5">
               <Link to={ROUTES.TRAINER_COURSES}>
                 <Button variant="primary" size="sm">
                   Open Course Studio
-                </Button>
-              </Link>
-              <Link to={ROUTES.MANAGE_COMPETENCIES}>
-                <Button variant="secondary" size="sm">
-                  Manage Competencies
                 </Button>
               </Link>
               <Link to={ROUTES.PROFILE}>

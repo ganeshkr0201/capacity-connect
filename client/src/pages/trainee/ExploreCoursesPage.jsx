@@ -1,17 +1,23 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Calendar, Clock, Phone, SlidersHorizontal, Sparkles, Video } from 'lucide-react';
+import { Calendar, Clock, Phone, SlidersHorizontal, Video } from 'lucide-react';
 import { TraineeShell } from '@/components/trainee/TraineeShell.jsx';
 import { CourseCard } from '@/components/trainee/CourseCard.jsx';
+import { SkillGapAnalyzerCard } from '@/components/trainee/SkillGapAnalyzerCard.jsx';
 import { Button, EmptyState, Input, Skeleton } from '@/components/ui';
 import { apiClient } from '@/lib/api-client.js';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
+import { SITE } from '@/config/site.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
+import { useTraineeStreak } from '@/hooks/useTraineeStreak.js';
+import { useAuth } from '@/context/AuthContext.jsx';
 import { cn } from '@/lib/cn.js';
 
 export function ExploreCoursesPage() {
   useDocumentTitle('Explore Courses');
+  const { user } = useAuth();
+  const streakDays = useTraineeStreak();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [filterOpen, setFilterOpen] = useState(false);
   const [levelFilter, setLevelFilter] = useState('all');
@@ -34,7 +40,7 @@ export function ExploreCoursesPage() {
   });
 
   const { data: meta = {} } = useQuery({
-    queryKey: QUERY_KEYS.traineeExploreMeta,
+    queryKey: QUERY_KEYS.traineeExploreMeta(user?.id),
     queryFn: async () => {
       try {
         const res = await apiClient.get('/trainee/explore-meta');
@@ -84,17 +90,22 @@ export function ExploreCoursesPage() {
 
   const masterclass = meta.masterclass || null;
   const testimonials = Array.isArray(meta.testimonials) ? meta.testimonials.slice(0, 4) : [];
-  const counsellorPhone = meta.counsellorPhone || '+91 1800-000-26075';
+  const counsellorPhone = meta.counsellorPhone || SITE.supportPhone;
 
   return (
-    <TraineeShell>
+    <TraineeShell streakDays={streakDays}>
       {/* 1. Promo banner */}
       <section className="overflow-hidden rounded-[12px] border border-trainee-border bg-gradient-to-r from-trainee-primary to-trainee-primary-dark p-6 text-white shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide">
-              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Competency-First Tracks</span>
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide">
+              <img
+                src="https://cdn-icons-png.flaticon.com/512/3976/3976625.png"
+                alt=""
+                aria-hidden="true"
+                className="h-4 w-4 object-contain"
+              />
+              <span>Structured Learning Tracks</span>
             </span>
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
               Build Role-Ready Skills With Structured Mastery
@@ -221,6 +232,9 @@ export function ExploreCoursesPage() {
         )}
       </section>
 
+      {/* 4b. Skill Gap (Resume + Tech Stack AI Course Matcher) */}
+      <SkillGapAnalyzerCard />
+
       {/* 5. Top Pick Masterclass */}
       {masterclass && (
         <section className="space-y-3">
@@ -287,8 +301,8 @@ export function ExploreCoursesPage() {
         </section>
       )}
 
-      {/* 7. Sticky bottom counsellor strip */}
-      <div className="sticky bottom-3 z-10 rounded-[12px] border border-trainee-border bg-trainee-ink px-5 py-3.5 text-white shadow-lg">
+      {/* 7. Grounded counsellor assistance strip */}
+      <section className="rounded-[12px] border border-[#0F254A]/20 bg-[#0F254A] px-5 py-4 text-white shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Phone className="h-4 w-4 text-white/80" strokeWidth={1.75} aria-hidden="true" />
@@ -338,7 +352,7 @@ export function ExploreCoursesPage() {
             </Button>
           </form>
         )}
-      </div>
+      </section>
     </TraineeShell>
   );
 }

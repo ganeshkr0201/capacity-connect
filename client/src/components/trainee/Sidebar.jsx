@@ -18,7 +18,7 @@ function SidebarContent({ onNavigate }) {
     <div className="flex h-full flex-col justify-between bg-trainee-surface px-4 py-6">
       <div>
         <div className="px-2">
-          <Logo variant="full" height={40} to={ROUTES.TRAINEE_OVERVIEW} />
+          <Logo variant="full" height={40} to={ROUTES.HOME} />
         </div>
 
         <nav aria-label="Trainee navigation" className="mt-8 space-y-1.5">
@@ -55,12 +55,14 @@ function SidebarContent({ onNavigate }) {
   );
 }
 
-export function Sidebar({ drawerOpen, onCloseDrawer }) {
+export function Sidebar({ desktopOpen = true, drawerOpen, onCloseDrawer }) {
   return (
     <>
-      <aside className="hidden border-r border-trainee-border bg-trainee-surface lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-64">
-        <SidebarContent />
-      </aside>
+      {desktopOpen && (
+        <aside className="hidden border-r border-trainee-border bg-trainee-surface lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-64">
+          <SidebarContent />
+        </aside>
+      )}
 
       {drawerOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">

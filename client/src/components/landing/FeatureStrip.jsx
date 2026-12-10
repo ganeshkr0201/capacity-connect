@@ -1,11 +1,10 @@
-import { ClipboardCheck, Sparkles, Target, TrendingUp } from 'lucide-react';
+import { ClipboardCheck, Target, TrendingUp } from 'lucide-react';
 import { FEATURE_HIGHLIGHTS } from '@/data/landing.js';
 import { ScrollReveal } from './ScrollReveal.jsx';
 
 const ICON_MAP = {
   ClipboardCheck,
   Target,
-  Sparkles,
   TrendingUp,
 };
 
@@ -27,8 +26,17 @@ export function FeatureStrip() {
                   key={item.id}
                   className={`flex items-start gap-3.5 px-5 py-5 sm:px-6 ${tabletBorder} ${tabletColBorder}`}
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-primary-50 text-primary-600">
-                    <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-slate-50">
+                    {item.iconUrl ? (
+                      <img
+                        src={item.iconUrl}
+                        alt=""
+                        aria-hidden="true"
+                        className="h-9 w-9 object-contain"
+                      />
+                    ) : (
+                      <Icon className="h-5 w-5 text-primary-600" strokeWidth={1.75} aria-hidden="true" />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <h2 className="text-sm font-bold text-ink">{item.title}</h2>

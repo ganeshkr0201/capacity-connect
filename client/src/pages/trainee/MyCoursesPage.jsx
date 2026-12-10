@@ -11,10 +11,14 @@ import { QUERY_KEYS } from '@/config/queryKeys.js';
 import { ROUTES } from '@/config/routes.js';
 import { SITE } from '@/config/site.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
+import { useTraineeStreak } from '@/hooks/useTraineeStreak.js';
+import { useAuth } from '@/context/AuthContext.jsx';
 import { cn } from '@/lib/cn.js';
 
 export function MyCoursesPage() {
   useDocumentTitle('My Courses');
+  const { user } = useAuth();
+  const streakDays = useTraineeStreak();
   const [filter, setFilter] = useState('all');
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [phone, setPhone] = useState('');
@@ -25,7 +29,7 @@ export function MyCoursesPage() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: QUERY_KEYS.myEnrollments,
+    queryKey: QUERY_KEYS.myEnrollments(user?.id),
     queryFn: async () => {
       const res = await apiClient.get('/enrollments/me');
       return res.data?.data?.enrollments || [];
@@ -33,7 +37,7 @@ export function MyCoursesPage() {
   });
 
   const { data: upcomingEvents = [] } = useQuery({
-    queryKey: QUERY_KEYS.traineeUpcomingEvents,
+    queryKey: QUERY_KEYS.traineeUpcomingEvents(user?.id),
     queryFn: async () => {
       try {
         const res = await apiClient.get('/trainee/events/upcoming');
@@ -95,7 +99,7 @@ export function MyCoursesPage() {
   );
 
   return (
-    <TraineeShell rightRail={rightRail}>
+    <TraineeShell streakDays={streakDays} rightRail={rightRail}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold tracking-tight text-trainee-ink">My Courses</h1>
         <div className="flex items-center gap-2">
@@ -174,11 +178,21 @@ export function MyCoursesPage() {
             <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-trainee-ink">
               <span className="inline-flex items-center gap-1.5">
                 <Phone className="h-3.5 w-3.5 text-trainee-primary" strokeWidth={1.75} aria-hidden="true" />
-                <span>+91 1800-000-26075</span>
+                <a
+                  href={SITE.supportPhoneHref}
+                  className="hover:text-trainee-primary hover:underline"
+                >
+                  {SITE.supportPhone}
+                </a>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Mail className="h-3.5 w-3.5 text-trainee-primary" strokeWidth={1.75} aria-hidden="true" />
-                <span>{SITE.supportEmail}</span>
+                <a
+                  href={`mailto:${SITE.supportEmail || 'support@capacityconnect.in'}`}
+                  className="hover:text-trainee-primary hover:underline"
+                >
+                  {SITE.supportEmail || 'support@capacityconnect.in'}
+                </a>
               </span>
             </div>
             <div>

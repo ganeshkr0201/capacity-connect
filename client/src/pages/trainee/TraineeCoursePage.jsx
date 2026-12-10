@@ -3,76 +3,57 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
-  Award,
   BookOpen,
   CheckCircle2,
   ChevronRight,
   Download,
-  FileText,
-  Layers,
   MessageCircle,
-  MessageSquare,
-  Mic,
   Share2,
-  Sparkles,
-  Users,
   Video,
-  Wrench,
 } from 'lucide-react';
+import certificateTemplateImg from '@/assets/certificate-template.png';
 import { TraineeCourseHeader } from '@/components/trainee/TraineeCourseHeader.jsx';
 import { Carousel } from '@/components/trainee/Carousel.jsx';
 import { Accordion } from '@/components/trainee/Accordion.jsx';
 import { SectionNav } from '@/components/trainee/SectionNav.jsx';
 import { Button, Logo, Skeleton } from '@/components/ui';
+import { deriveCourseThumbnail, resolveCategoryIconUrl } from '@capacity-connect/shared';
 import { apiClient } from '@/lib/api-client.js';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
 import { ROUTES, getTraineeLearnRoute } from '@/config/routes.js';
 import { useAuth } from '@/context/AuthContext.jsx';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
 
-const DEFAULT_ABOUT_POINTS = [
-  {
-    title: 'Mentor-Led Learning',
-    description: 'Guided live sessions and structured feedback from domain practitioners.',
-  },
-  {
-    title: 'Build Every Part',
-    description: 'Hands-on implementation exercises across every core competency.',
-  },
-  {
-    title: 'Production Capstone',
-    description: 'Deliver an end-to-end capstone evaluated against real rubrics.',
-  },
-  {
-    title: 'Complete Stack',
-    description: 'Cohesive curriculum connecting foundations through deployment.',
-  },
-  {
-    title: 'Certification',
-    description: 'Earn verified completion credentials upon meeting assessment criteria.',
-  },
-];
-
 const EXCLUSIVE_OFFERINGS = [
-  { label: 'Weekend Live Sessions', icon: Video },
-  { label: 'Doubt Sessions', icon: MessageSquare },
-  { label: 'Complete Stack', icon: Layers },
-  { label: 'Project-Led Learning', icon: Wrench },
-  { label: 'Production Capstone Project', icon: Sparkles },
-  { label: 'Stage-Wise Assessments', icon: CheckCircle2 },
-  { label: 'Co-Branded Certification', icon: Award },
-  { label: 'AI Mock Interviews', icon: Sparkles },
-  { label: 'Speaking Practice App', icon: Mic },
-  { label: 'Resume & LinkedIn Masterclass', icon: FileText },
-  { label: 'Soft Skills & Human-Led Mock Interviews', icon: Users },
+  {
+    label: 'Live Session',
+    iconUrl: 'https://img.icons8.com/?size=100&id=WbNZQ9nlRUcF&format=png&color=000000',
+  },
+  {
+    label: 'Doubt Session',
+    iconUrl: 'https://img.icons8.com/?size=100&id=4zmADGTAN6yB&format=png&color=000000',
+  },
+  {
+    label: 'Project Led Learning',
+    iconUrl: 'https://img.icons8.com/?size=100&id=107461&format=png&color=000000',
+  },
+  {
+    label: 'Stage Wise Assessment',
+    iconUrl: 'https://img.icons8.com/?size=100&id=mBzT9ySeO_go&format=png&color=000000',
+  },
+  {
+    label: 'Certification',
+    iconUrl: 'https://img.icons8.com/?size=100&id=P82jR48kvH9z&format=png&color=000000',
+  },
 ];
 
 export function TraineeCoursePage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user } = useAuth();
   const [navVisible, setNavVisible] = useState(true);
+  const [thumbFailed, setThumbFailed] = useState(false);
   const heroRef = useRef(null);
 
   useEffect(() => {
@@ -102,7 +83,7 @@ export function TraineeCoursePage() {
   });
 
   const { data: enrollments = [] } = useQuery({
-    queryKey: QUERY_KEYS.myEnrollments,
+    queryKey: QUERY_KEYS.myEnrollments(user?.id),
     queryFn: async () => {
       try {
         const res = await apiClient.get('/enrollments/me');
@@ -144,7 +125,10 @@ export function TraineeCoursePage() {
   const enrollMutation = useMutation({
     mutationFn: () => apiClient.post(`/courses/${course.id}/enroll`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments(user?.id) });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.publishedCoursesAll });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.courseDetail(slug) });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.traineeExploreMeta(user?.id) });
       const firstId = orderedLessonIds[0] || 'start';
       navigate(getTraineeLearnRoute(course.id, firstId));
     },
@@ -219,10 +203,7 @@ export function TraineeCoursePage() {
     );
   }
 
-  const aboutPoints =
-    Array.isArray(course.aboutPoints) && course.aboutPoints.length > 0
-      ? course.aboutPoints
-      : DEFAULT_ABOUT_POINTS;
+  const derivedThumbnail = deriveCourseThumbnail(course);
 
   return (
     <div className="min-h-screen bg-page pb-24 text-trainee-ink">
@@ -296,10 +277,11 @@ export function TraineeCoursePage() {
 
             <div className="lg:col-span-5">
               <div className="aspect-video overflow-hidden rounded-[12px] border border-trainee-border bg-trainee-primary-tint shadow-sm">
-                {course.thumbnailUrl ? (
+                {derivedThumbnail && !thumbFailed ? (
                   <img
-                    src={course.thumbnailUrl}
+                    src={derivedThumbnail}
                     alt={course.title}
+                    onError={() => setThumbFailed(true)}
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -345,30 +327,28 @@ export function TraineeCoursePage() {
           </h2>
 
           <div className="grid items-center gap-8 lg:grid-cols-12">
-            <div className="space-y-6 lg:col-span-7">
+            <div className="lg:col-span-7">
               <p className="text-sm leading-relaxed text-trainee-muted">{course.description}</p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {aboutPoints.map((pt) => (
-                  <div key={pt.title} className="flex items-start gap-2.5">
-                    <CheckCircle2
-                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="text-sm font-semibold text-trainee-ink">{pt.title}</p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-trainee-muted">
-                        {pt.description}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
 
             <div className="lg:col-span-5">
-              <div className="flex aspect-[4/3] items-center justify-center rounded-[12px] border border-trainee-border bg-trainee-primary-tint/60 p-8">
-                <Sparkles className="h-16 w-16 text-trainee-primary" strokeWidth={1.25} aria-hidden="true" />
+              <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[12px] border border-trainee-border bg-trainee-primary-tint/60">
+                {derivedThumbnail && !thumbFailed ? (
+                  <img
+                    src={derivedThumbnail}
+                    alt={`${course.title} preview`}
+                    onError={() => setThumbFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="p-8">
+                    <img
+                      src={resolveCategoryIconUrl(course.category || course.title)}
+                      alt={`${course.title} icon`}
+                      className="h-24 w-24 object-contain"
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -379,10 +359,15 @@ export function TraineeCoursePage() {
           <h2 className="text-center text-2xl font-bold tracking-tight text-trainee-ink">
             Exclusive Course Offerings
           </h2>
-          <div className="grid grid-cols-2 divide-x divide-y divide-trainee-border sm:grid-cols-4">
-            {EXCLUSIVE_OFFERINGS.map(({ label, icon: Icon }) => (
-              <div key={label} className="flex flex-col items-center gap-2.5 p-5 text-center">
-                <Icon className="h-5 w-5 text-trainee-primary" strokeWidth={1.75} aria-hidden="true" />
+          <div className="grid grid-cols-2 divide-x divide-y divide-trainee-border sm:grid-cols-5 sm:divide-y-0">
+            {EXCLUSIVE_OFFERINGS.map(({ label, iconUrl }) => (
+              <div key={label} className="flex flex-col items-center gap-3 p-5 text-center">
+                <img
+                  src={iconUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-12 w-12 object-contain"
+                />
                 <span className="text-xs font-medium text-trainee-ink">{label}</span>
               </div>
             ))}
@@ -440,20 +425,32 @@ export function TraineeCoursePage() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="relative overflow-hidden rounded-[12px] border-2 border-trainee-primary/30 bg-gradient-to-br from-warm-wash via-white to-trainee-primary-tint p-6 text-center shadow-sm">
-                <span
+              <div
+                data-testid="get-certified-template-preview"
+                className="relative aspect-[2000/1414] w-full overflow-hidden rounded-[12px] border border-trainee-border bg-white shadow-sm"
+              >
+                <img
+                  src={certificateTemplateImg}
+                  alt=""
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center -rotate-12 text-4xl font-black tracking-widest text-trainee-primary/10"
-                >
-                  SAMPLE
-                </span>
-                <div className="relative space-y-3">
-                  <Logo variant="full" height={34} padded />
-                  <p className="text-xs uppercase tracking-widest text-trainee-muted">
-                    Certificate of Competency
-                  </p>
-                  <p className="text-base font-bold text-trainee-primary">{course.title}</p>
-                  <p className="text-xs text-trainee-muted">SAMPLE</p>
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-[1.04] object-cover"
+                />
+                <div className="relative flex h-full flex-col justify-between py-[6%] pl-[29%] pr-[6%]">
+                  <div className="flex items-start justify-end">
+                    <Logo variant="full" height={26} padded />
+                  </div>
+                  <div className="my-auto space-y-1.5 text-center">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#283987]">
+                      Certificate of Completion
+                    </p>
+                    <p className="text-[11px] text-[#5C6271]">Awarded upon mastery of</p>
+                    <p className="line-clamp-2 text-sm font-bold text-[#1C1F29] sm:text-base">
+                      {course.title}
+                    </p>
+                  </div>
+                  <div className="text-center text-[10px] font-medium text-[#5C6271]">
+                    Verified Capacity Connect Credential
+                  </div>
                 </div>
               </div>
             </div>

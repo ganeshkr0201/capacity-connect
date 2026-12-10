@@ -270,4 +270,343 @@ describe('Step 2: TraineeLearnPage (Course Player & Video Lesson)', () => {
       );
     });
   });
+
+  it('shows course assessments below modules and displays issued certificate when >= 80% passed and lessons completed', async () => {
+    apiClient.get.mockImplementation(async (url) => {
+      if (url === '/trainee/learn/c1/state') {
+        return {
+          data: {
+            success: true,
+            data: {
+              course: {
+                id: 'c1',
+                title: 'Production Kubernetes',
+                phases: [
+                  {
+                    id: 'ph-1',
+                    title: 'Core',
+                    modules: [
+                      {
+                        id: 'm-1',
+                        title: 'Module 01',
+                        lectures: [{ id: 'lec-1', title: 'Pods Intro', durationSeconds: 120 }],
+                      },
+                    ],
+                  },
+                ],
+              },
+              enrollment: { id: 'enr-1', progressPercent: 100, completedLessons: ['lec-1'] },
+              progressByLesson: { 'lec-1': { completed: true } },
+            },
+          },
+        };
+      }
+      if (url === '/courses/c1/assessments') {
+        return {
+          data: {
+            success: true,
+            data: {
+              assessments: [
+                {
+                  id: 'a-1',
+                  title: 'Final Competency Quiz',
+                  passingScore: 80,
+                  questions: [
+                    { id: 'q-1', prompt: 'What is a Pod?', options: ['Unit', 'Node'] },
+                  ],
+                },
+              ],
+            },
+          },
+        };
+      }
+      if (url === '/trainee/certificates/c1/status') {
+        return {
+          data: {
+            success: true,
+            data: {
+              status: {
+                eligible: true,
+                allLessonsCompleted: true,
+                bestScore: 100,
+                requiredScore: 80,
+                certificate: {
+                  id: 'cert-1',
+                  certificateCode: 'CC-2026-ABCD1234',
+                  traineeName: 'Asha Rao',
+                  courseTitle: 'Production Kubernetes',
+                  trainerName: 'Ananya Bose',
+                  trainerSignature: 'Ananya Bose (Lead Instructor)',
+                  scorePercentage: 100,
+                  issuedAt: '2026-12-07T10:00:00.000Z',
+                },
+              },
+            },
+          },
+        };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    apiClient.post.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { score: 100, passed: true, passingScore: 80 },
+      },
+    });
+
+    renderLearnRoute('/trainee/learn/c1/lessons/lec-1');
+
+    expect(await screen.findByText('Course Assessments')).toBeInTheDocument();
+    expect(screen.getByText('Final Competency Quiz')).toBeInTheDocument();
+    expect(screen.getByText(/80% pass mark/i)).toBeInTheDocument();
+
+    // Unlocked link navigates to dedicated exam page
+    const examLink = screen.getByRole('link', { name: /open final exam/i });
+    expect(examLink).toHaveAttribute('href', '/trainee/courses/c1/exam');
+
+    // Certificate section links to dedicated certificate page instead of rendering inline
+    expect(screen.getByText(/Certificate unlocked \(100%\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/CC-2026-ABCD1234/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /download certificate pdf/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /view & download certificate/i })).toHaveAttribute(
+      'href',
+      '/trainee/courses/c1/certificate'
+    );
+  });
+
+  it('allows manual completion on native video, sends completed: true, and unlocks Final Exam immediately', async () => {
+    const user = userEvent.setup();
+    let isCompleted = false;
+
+    apiClient.get.mockImplementation(async (url) => {
+      if (url === '/trainee/learn/c1/state') {
+        return {
+          data: {
+            success: true,
+            data: {
+              course: {
+                id: 'c1',
+                title: 'AI Engineering',
+                phases: [
+                  {
+                    id: 'ph-1',
+                    title: 'Core',
+                    modules: [
+                      {
+                        id: 'm-1',
+                        title: 'Module 01',
+                        lectures: [{ id: 'lec-1', title: 'Intro Video', durationSeconds: 300 }],
+                      },
+                    ],
+                  },
+                ],
+              },
+              enrollment: {
+                id: 'enr-1',
+                progressPercent: isCompleted ? 100 : 0,
+                completedLessons: isCompleted ? ['lec-1'] : [],
+              },
+              progressByLesson: isCompleted ? { 'lec-1': { completed: true } } : {},
+            },
+          },
+        };
+      }
+      if (url === '/courses/c1/assessments') {
+        return {
+          data: {
+            success: true,
+            data: {
+              assessments: [
+                { id: 'a-1', title: 'Course Final Exam', passingScore: 80, questions: [] },
+              ],
+              courseCompletion: {
+                allLessonsCompleted: isCompleted,
+                lessonsCompleted: isCompleted ? 1 : 0,
+                totalLessons: 1,
+              },
+            },
+          },
+        };
+      }
+      if (url === '/trainee/certificates/c1/status') {
+        return {
+          data: {
+            success: true,
+            data: {
+              status: {
+                eligible: false,
+                allLessonsCompleted: isCompleted,
+                lessonsCompleted: isCompleted ? 1 : 0,
+                totalLessons: 1,
+              },
+            },
+          },
+        };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    apiClient.patch.mockImplementation(async () => {
+      isCompleted = true;
+      return {
+        data: {
+          success: true,
+          data: {
+            progress: { completed: true },
+            enrollment: { id: 'enr-1', progressPercent: 100, completedLessons: ['lec-1'] },
+            completedLessonIds: ['lec-1'],
+            completedCount: 1,
+            totalLessons: 1,
+            isExamUnlocked: true,
+          },
+        },
+      };
+    });
+
+    renderLearnRoute('/trainee/learn/c1/lessons/lec-1');
+
+    expect(await screen.findByText(/0 of 1 lessons completed/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /exam locked/i })).toBeDisabled();
+
+    const markBtn = screen.getByRole('button', { name: /mark lecture watched/i });
+    await user.click(markBtn);
+
+    await waitFor(() => {
+      expect(apiClient.patch).toHaveBeenCalledWith(
+        '/trainee/learn/c1/lessons/lec-1/progress',
+        expect.objectContaining({ completed: true })
+      );
+    });
+
+    expect(await screen.findByRole('link', { name: /open final exam/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /exam locked/i })).not.toBeInTheDocument();
+  });
+
+  it('renders scrollable multi-lesson module list and Next button that advances to the next sequential lesson', async () => {
+    const user = userEvent.setup();
+    apiClient.get.mockImplementation(async (url) => {
+      if (url === '/trainee/learn/c1/state') {
+        return {
+          data: {
+            success: true,
+            data: {
+              course: {
+                id: 'c1',
+                title: 'JS Mastery',
+                phases: [
+                  {
+                    id: 'ph-1',
+                    title: 'Core',
+                    modules: [
+                      {
+                        id: 'm-1',
+                        title: 'Module 01',
+                        lectures: [
+                          { id: 'lec-1', title: 'Lesson One', durationSeconds: 120 },
+                          { id: 'lec-2', title: 'Lesson Two', durationSeconds: 180 },
+                          { id: 'lec-3', title: 'Lesson Three', durationSeconds: 240 },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+              enrollment: { id: 'enr-1', progressPercent: 0, completedLessons: [] },
+              progressByLesson: {},
+            },
+          },
+        };
+      }
+      if (url === '/courses/c1/assessments') {
+        return { data: { success: true, data: { assessments: [] } } };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    renderLearnRoute('/trainee/learn/c1/lessons/lec-1');
+
+    expect(await screen.findByText('Lecture : Lesson One')).toBeInTheDocument();
+    expect(screen.getByText('Lesson Three')).toBeInTheDocument();
+
+    const nextBtn = screen.getByRole('button', { name: /^next$/i });
+    expect(nextBtn).toBeEnabled();
+    await user.click(nextBtn);
+
+    expect(await screen.findByText('Lecture : Lesson Two')).toBeInTheDocument();
+
+    // Advance to final lesson and verify Next disables cleanly
+    await user.click(screen.getByRole('button', { name: /^next$/i }));
+    expect(await screen.findByText('Lecture : Lesson Three')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^next$/i })).toBeDisabled();
+  });
+
+  it('keeps the left-side module sidebar independently scrollable across multiple modules and allows clicking later lessons', async () => {
+    const user = userEvent.setup();
+    apiClient.get.mockImplementation(async (url) => {
+      if (url === '/trainee/learn/c1/state') {
+        return {
+          data: {
+            success: true,
+            data: {
+              course: {
+                id: 'c1',
+                title: 'Full Stack System Design',
+                phases: [
+                  {
+                    id: 'ph-1',
+                    title: 'Core',
+                    modules: [
+                      {
+                        id: 'm-1',
+                        title: 'Module 01: Basics',
+                        lectures: [
+                          { id: 'lec-1', title: 'Intro', durationSeconds: 120 },
+                          { id: 'lec-2', title: 'Setup', durationSeconds: 120 },
+                        ],
+                      },
+                      {
+                        id: 'm-2',
+                        title: 'Module 02: APIs',
+                        lectures: [
+                          { id: 'lec-3', title: 'REST Design', durationSeconds: 180 },
+                        ],
+                      },
+                      {
+                        id: 'm-3',
+                        title: 'Module 03: Scaling',
+                        lectures: [
+                          { id: 'lec-4', title: 'Caching Strategies', durationSeconds: 240 },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+              enrollment: { id: 'enr-1', progressPercent: 0, completedLessons: [] },
+              progressByLesson: {},
+            },
+          },
+        };
+      }
+      if (url === '/courses/c1/assessments') {
+        return { data: { success: true, data: { assessments: [] } } };
+      }
+      return { data: { success: true, data: {} } };
+    });
+
+    renderLearnRoute('/trainee/learn/c1/lessons/lec-1');
+
+    expect(await screen.findByText('Lecture : Intro')).toBeInTheDocument();
+
+    const scrollContainer = screen.getByTestId('learn-module-sidebar-scroll');
+    expect(scrollContainer.className).toContain('overflow-y-auto');
+    expect(scrollContainer.className).toContain('min-h-0');
+    expect(scrollContainer.className).toContain('overscroll-contain');
+    expect(scrollContainer.className).not.toContain('flex-col');
+    expect(scrollContainer.parentElement?.className).toContain('flex-col');
+
+    await user.click(screen.getByRole('button', { name: /Caching Strategies/i }));
+    expect(await screen.findByText('Lecture : Caching Strategies')).toBeInTheDocument();
+  });
 });

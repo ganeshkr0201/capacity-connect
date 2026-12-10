@@ -20,7 +20,7 @@ const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
 export function CoursePlayerPage() {
   const { id: courseId } = useParams();
-  const { getAccessToken } = useAuth();
+  const { user, getAccessToken } = useAuth();
   const queryClient = useQueryClient();
   const [selectedLessonId, setSelectedLessonId] = useState(null);
   const [selectedAnswers, setSelectedAnswers] = useState({});
@@ -35,7 +35,7 @@ export function CoursePlayerPage() {
   });
 
   const { data: enrollments } = useQuery({
-    queryKey: QUERY_KEYS.myEnrollments,
+    queryKey: QUERY_KEYS.myEnrollments(user?.id),
     queryFn: async () => {
       const res = await apiClient.get('/enrollments/me');
       return res.data?.data?.enrollments || [];
@@ -66,7 +66,7 @@ export function CoursePlayerPage() {
     mutationFn: ({ lessonId, completed }) =>
       apiClient.patch(`/enrollments/${courseId}/lessons/${lessonId}/progress`, { completed }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments(user?.id) });
       toast.success('Progress updated.');
     },
     onError: () => toast.error('Unable to update progress.'),
@@ -79,7 +79,7 @@ export function CoursePlayerPage() {
       const result = res.data?.data;
       setLastResult({ assessmentId: variables.assessmentId, ...result });
       queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.myAssessmentAttempts(variables.assessmentId),
+        queryKey: QUERY_KEYS.myAssessmentAttempts(variables.assessmentId, user?.id),
       });
       toast.success(result?.passed ? 'Assessment passed!' : 'Assessment submitted.');
     },

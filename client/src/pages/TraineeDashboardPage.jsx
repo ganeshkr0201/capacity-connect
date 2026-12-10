@@ -55,11 +55,6 @@ export function TraineeDashboardPage() {
                   Browse Course Catalog
                 </Button>
               </Link>
-              <Link to={ROUTES.TRAINEE_COMPETENCIES}>
-                <Button variant="secondary" size="sm">
-                  View Skill Gaps
-                </Button>
-              </Link>
               <Link to={ROUTES.PROFILE}>
                 <Button variant="ghost" size="sm">
                   Edit Profile

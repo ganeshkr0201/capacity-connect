@@ -25,6 +25,8 @@ export function VideoLessonPlayer({
   title,
   initialPositionSeconds = 0,
   durationSeconds = 0,
+  isCompleted = false,
+  isSaving = false,
   onProgress,
 }) {
   const videoRef = useRef(null);
@@ -115,6 +117,16 @@ export function VideoLessonPlayer({
     }
   };
 
+  const handleMarkWatched = () => {
+    const effectiveDur = Math.round(duration || durationSeconds || 60);
+    onProgress?.({
+      positionSeconds: effectiveDur,
+      watchedSecondsDelta: effectiveDur,
+      durationSeconds: effectiveDur,
+      completed: true,
+    });
+  };
+
   if (yt) {
     return (
       <div className="space-y-3">
@@ -128,20 +140,19 @@ export function VideoLessonPlayer({
             referrerPolicy="strict-origin-when-cross-origin"
           />
         </div>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-medium text-trainee-muted">
+            {isCompleted ? 'Lecture completed' : 'Watch lecture or mark completed when finished'}
+          </span>
           <Button
             type="button"
             size="sm"
-            variant="secondary"
-            onClick={() =>
-              onProgress?.({
-                positionSeconds: durationSeconds || 60,
-                watchedSecondsDelta: durationSeconds || 60,
-                durationSeconds: durationSeconds || 60,
-              })
-            }
+            variant={isCompleted ? 'secondary' : 'primary'}
+            disabled={isCompleted || isSaving}
+            isLoading={isSaving}
+            onClick={handleMarkWatched}
           >
-            Mark lecture watched
+            {isCompleted ? 'Completed' : 'Mark lecture watched'}
           </Button>
         </div>
       </div>
@@ -149,10 +160,11 @@ export function VideoLessonPlayer({
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="overflow-hidden rounded-[12px] border border-trainee-border bg-slate-950"
-    >
+    <div className="space-y-3">
+      <div
+        ref={containerRef}
+        className="overflow-hidden rounded-[12px] border border-trainee-border bg-slate-950"
+      >
       <div className="aspect-video w-full bg-slate-950">
         <video
           ref={videoRef}
@@ -180,7 +192,15 @@ export function VideoLessonPlayer({
           }}
           onEnded={(e) => {
             setPlaying(false);
-            flushProgress(e.currentTarget.duration || duration, e.currentTarget.duration || duration);
+            const dur = Math.round(e.currentTarget.duration || duration || durationSeconds || 60);
+            const delta = Math.max(0, Math.round(watchedAccumulatorRef.current));
+            watchedAccumulatorRef.current = 0;
+            onProgress?.({
+              positionSeconds: dur,
+              watchedSecondsDelta: delta,
+              durationSeconds: dur,
+              completed: true,
+            });
           }}
         />
       </div>
@@ -275,6 +295,22 @@ export function VideoLessonPlayer({
             </button>
           </div>
         </div>
+      </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-medium text-trainee-muted">
+          {isCompleted ? 'Lecture completed' : 'Finish watching or mark lecture watched'}
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant={isCompleted ? 'secondary' : 'primary'}
+          disabled={isCompleted || isSaving}
+          isLoading={isSaving}
+          onClick={handleMarkWatched}
+        >
+          {isCompleted ? 'Completed' : 'Mark lecture watched'}
+        </Button>
       </div>
     </div>
   );

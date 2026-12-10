@@ -9,9 +9,11 @@ import { apiClient } from '@/lib/api-client.js';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
 import { getCoursePlayerRoute } from '@/config/routes.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
+import { useAuth } from '@/context/AuthContext.jsx';
 
 export function TraineeCoursesPage() {
   useDocumentTitle('Course Catalog');
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
 
@@ -26,7 +28,7 @@ export function TraineeCoursesPage() {
   });
 
   const { data: enrollmentsData } = useQuery({
-    queryKey: QUERY_KEYS.myEnrollments,
+    queryKey: QUERY_KEYS.myEnrollments(user?.id),
     queryFn: async () => {
       const res = await apiClient.get('/enrollments/me');
       return res.data?.data?.enrollments || [];
@@ -37,7 +39,7 @@ export function TraineeCoursesPage() {
     mutationFn: (courseId) => apiClient.post(`/courses/${courseId}/enroll`),
     onSuccess: () => {
       toast.success('Enrolled successfully.');
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myEnrollments(user?.id) });
     },
     onError: (err) => {
       toast.error(err?.response?.data?.error?.message || 'Unable to enroll in course.');

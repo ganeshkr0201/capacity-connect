@@ -1,35 +1,48 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ROLES } from '@shared/constants/roles';
 import { HomePage } from '../HomePage.jsx';
 import * as AuthContextModule from '@/context/AuthContext.jsx';
+
+function renderHomePage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
 
 describe('HomePage & Navbar Auth Awareness', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('shows Sign in and Get started when unauthenticated', () => {
+  it('shows pill Login button and no Get started in navbar when unauthenticated', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       user: null,
       status: 'unauthenticated',
       logout: vi.fn(),
     });
 
-    render(
-      <MemoryRouter>
-        <HomePage />
-      </MemoryRouter>
-    );
+    renderHomePage();
 
-    expect(screen.getAllByRole('link', { name: 'Sign in' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: 'Get started' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /sign out/i })).not.toBeInTheDocument();
+    const loginLinks = screen.getAllByRole('link', { name: /^login$/i });
+    expect(loginLinks.length).toBeGreaterThan(0);
+    expect(loginLinks[0]).toHaveAttribute('href', '/login');
+    const header = screen.getByRole('banner');
+    expect(header).not.toHaveTextContent(/get started/i);
+    expect(screen.queryByRole('button', { name: /user menu/i })).not.toBeInTheDocument();
   });
 
-  it('shows workspace link, role badge, and sign out when authenticated', async () => {
+  it('keeps navbar clean when authenticated and opens user logo dropdown with User Profile, Go to Workspace, and Logout', async () => {
     const user = userEvent.setup();
     const mockLogout = vi.fn().mockResolvedValueOnce();
 
@@ -46,21 +59,28 @@ describe('HomePage & Navbar Auth Awareness', () => {
       logout: mockLogout,
     });
 
-    render(
-      <MemoryRouter>
-        <HomePage />
-      </MemoryRouter>
-    );
+    renderHomePage();
 
-    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
-    const workspaceLinks = screen.getAllByRole('link', { name: /go to workspace/i });
-    expect(workspaceLinks[0]).toHaveAttribute('href', '/trainer');
-    expect(screen.getByText('Meera Nair')).toBeInTheDocument();
-
-    // The Navbar (header) and the Footer both offer sign-out; use the
-    // header one, scoped to the <header> landmark to stay unambiguous.
     const header = screen.getByRole('banner');
-    await user.click(within(header).getByRole('button', { name: /sign out/i }));
+    expect(screen.queryByRole('link', { name: /^login$/i })).not.toBeInTheDocument();
+    // Inline name, role badge, Go to workspace, and Sign out buttons must NOT clutter the top bar
+    expect(header).not.toHaveTextContent('Meera Nair');
+    expect(header).not.toHaveTextContent(/go to workspace/i);
+    expect(header).not.toHaveTextContent(/sign out/i);
+
+    const userMenuBtn = screen.getByRole('button', { name: /user menu/i });
+    expect(userMenuBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(userMenuBtn);
+
+    expect(userMenuBtn).toHaveAttribute('aria-expanded', 'true');
+    const profileItem = screen.getByRole('menuitem', { name: /user profile/i });
+    const workspaceItem = screen.getByRole('menuitem', { name: /go to workspace/i });
+    const logoutItem = screen.getByRole('menuitem', { name: /logout/i });
+
+    expect(profileItem).toHaveAttribute('href', '/profile');
+    expect(workspaceItem).toHaveAttribute('href', '/trainer');
+
+    await user.click(logoutItem);
     expect(mockLogout).toHaveBeenCalledOnce();
   });
 });

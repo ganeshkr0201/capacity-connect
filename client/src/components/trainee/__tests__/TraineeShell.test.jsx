@@ -55,7 +55,7 @@ describe('TraineeShell (Sidebar + TopBar)', () => {
     expect(screen.getByText('Overview Body')).toBeInTheDocument();
   });
 
-  it('renders streak, profile completion prompt (<100%), Refer & Earn, and avatar menu actions', async () => {
+  it('renders streak, profile completion prompt (<100%), no Refer & Earn, toggle sidebar button, and avatar menu actions', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={[ROUTES.TRAINEE_EXPLORE]}>
@@ -72,8 +72,37 @@ describe('TraineeShell (Sidebar + TopBar)', () => {
       'href',
       ROUTES.PROFILE
     );
-    expect(screen.getByRole('button', { name: /refer & earn/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /refer & earn/i })).not.toBeInTheDocument();
     expect(screen.getByText('Right Rail')).toBeInTheDocument();
+
+    // Sidebar OPEN: only 1 logo (full logo in sidebar, no duplicate mark in top bar)
+    const openLogos = screen.getAllByAltText('Capacity Connect');
+    expect(openLogos).toHaveLength(1);
+    expect(openLogos[0]).toHaveAttribute('src', '/brand/new-capacity-connect-logo.png');
+    expect(openLogos[0].parentElement.className).toContain('logo--full');
+
+    // Profile completion banner stays centered in the header grid
+    const profileBannerText = screen.getByText(/please complete profile/i);
+    const profileBanner = profileBannerText.closest('[data-testid="profile-completion-banner"]');
+    expect(profileBanner).not.toBeNull();
+    expect(profileBanner.className).toContain('justify-self-center');
+
+    const toggleBtn = screen.getByRole('button', { name: /toggle sidebar/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('navigation', { name: /trainee navigation/i })).not.toBeInTheDocument();
+
+    // Sidebar CLOSED: only 1 logo (compact mark in top bar), banner still centered
+    const closedLogos = screen.getAllByAltText('Capacity Connect');
+    expect(closedLogos).toHaveLength(1);
+    expect(closedLogos[0]).toHaveAttribute('src', '/brand/new-capacity-connect-logo.png');
+    expect(closedLogos[0].parentElement.className).toContain('logo--mark');
+    expect(profileBanner.className).toContain('justify-self-center');
+
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('navigation', { name: /trainee navigation/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /account menu/i }));
     expect(screen.getByRole('menuitem', { name: /profile/i })).toHaveAttribute('href', ROUTES.PROFILE);

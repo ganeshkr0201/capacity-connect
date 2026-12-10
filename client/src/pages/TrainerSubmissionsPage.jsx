@@ -7,6 +7,7 @@ import { Button, EmptyState, Skeleton } from '@/components/ui';
 import { QUERY_KEYS } from '@/config/queryKeys.js';
 import { apiClient } from '@/lib/api-client.js';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle.js';
+import { useAuth } from '@/context/AuthContext.jsx';
 
 function SubmissionRow({ sub, onGradeSaved }) {
   const [marks, setMarks] = useState(
@@ -143,10 +144,11 @@ function SubmissionRow({ sub, onGradeSaved }) {
 
 export function TrainerSubmissionsPage() {
   useDocumentTitle('Submissions');
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: QUERY_KEYS.trainerSubmissions,
+    queryKey: QUERY_KEYS.trainerSubmissions(user?.id),
     queryFn: async () => {
       const res = await apiClient.get('/trainer/submissions');
       return res.data?.data?.submissions || [];
@@ -186,8 +188,8 @@ export function TrainerSubmissionsPage() {
               key={sub.id}
               sub={sub}
               onGradeSaved={() => {
-                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerSubmissions });
-                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerOverview });
+                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerSubmissions(user?.id) });
+                queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainerOverview(user?.id) });
               }}
             />
           ))}
