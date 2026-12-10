@@ -98,8 +98,8 @@ JWT_REFRESH_SECRET=<64-char different random hex string>
 JWT_ACCESS_EXPIRY=15m
 JWT_REFRESH_EXPIRY=7d
 
-# Must exactly match your Vercel URL — no trailing slash
-CORS_ORIGIN=https://your-project.vercel.app
+# Comma-separated list of allowed frontend origins — no trailing slashes
+CORS_ORIGIN=https://capacityconnect.in,https://www.capacityconnect.in
 
 # Resend email (https://resend.com — free tier works)
 RESEND_API_KEY=re_your_actual_key
@@ -233,7 +233,11 @@ In the repo, create `client/vercel.json`:
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://your-ec2-or-domain.com/api/:path*"
+      "destination": "https://api.capacityconnect.in/api/:path*"
+    },
+    {
+      "source": "/socket.io/:path*",
+      "destination": "https://api.capacityconnect.in/socket.io/:path*"
     },
     {
       "source": "/(.*)",
@@ -243,15 +247,7 @@ In the repo, create `client/vercel.json`:
 }
 ```
 
-Replace `https://your-ec2-or-domain.com` with your EC2 public IP or domain (must be `http://` if no TLS yet).
-
-Commit and push — Vercel deploys automatically.
-
-```bash
-git add client/vercel.json
-git commit -m "chore: add Vercel rewrite config for API proxy"
-git push origin main
-```
+This file is already committed in the repo. Push any update to redeploy.
 
 ---
 

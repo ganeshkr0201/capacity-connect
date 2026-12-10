@@ -31,9 +31,23 @@ export function createApp() {
   // Security middleware
   app.use(securityHeaders);
 
-  // CORS
+  // CORS — supports a comma-separated list of origins in CORS_ORIGIN
+  const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   app.use(cors({
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      // Allow server-to-server requests (no Origin header) in non-production
+      if (!origin) {
+        return callback(null, process.env.NODE_ENV !== 'production');
+      }
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      callback(new Error(`CORS: origin ${origin} is not allowed`));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
