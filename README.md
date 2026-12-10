@@ -41,6 +41,9 @@ capacity-connect/
 | Docker | Containerization |
 | JavaScript | Application development |
 
+![Uploading mermaid-diagram.png…]()
+
+
 ## ⚙️ Prerequisites
 
 Make sure you have the following installed:
