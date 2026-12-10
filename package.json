@@ -16,7 +16,8 @@
     "build:shared": "npm run build --workspace=shared",
     "test:shared": "npm run test --workspace=shared",
     "test:server": "npm run test --workspace=server",
-    "clean": "rm -rf node_modules server/node_modules shared/node_modules"
+    "test:client": "npm run test --workspace=client",
+    "clean": "rm -rf node_modules server/node_modules client/node_modules shared/node_modules"
   },
   "engines": {
     "node": ">=20.0.0"
