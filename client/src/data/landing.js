@@ -7,24 +7,28 @@ export const FEATURE_HIGHLIGHTS = [
     title: 'Skill Assessments',
     subtitle: 'Baseline competency checks',
     iconName: 'ClipboardCheck',
+    iconUrl: 'https://img.icons8.com/?size=100&id=114332&format=png&color=000000',
   },
   {
     id: 'gap-analysis',
     title: 'Gap Analysis',
     subtitle: "See exactly what's missing",
     iconName: 'Target',
+    iconUrl: 'https://img.icons8.com/?size=100&id=f35ivmW8y15E&format=png&color=000000',
   },
   {
     id: 'recommendations',
     title: 'Smart Recommendations',
     subtitle: 'Courses matched to your gaps',
-    iconName: 'Sparkles',
+    iconName: 'Target',
+    iconUrl: 'https://img.icons8.com/?size=100&id=FRmT4wzNtrsH&format=png&color=000000',
   },
   {
     id: 'progress-tracking',
     title: 'Progress Tracking',
     subtitle: 'Level up with every reassessment',
     iconName: 'TrendingUp',
+    iconUrl: 'https://img.icons8.com/?size=100&id=FqwL2jwJCq2o&format=png&color=000000',
   },
 ];
 

@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import axios from 'axios';
 import {
   apiClient,
   setAccessTokenGetter,
@@ -39,16 +38,12 @@ describe('apiClient', () => {
     let currentToken = 'old-token';
     setAccessTokenGetter(() => currentToken);
 
-    let refreshCallCount = 0;
     let resolveRefresh;
     const refreshPromise = new Promise((resolve) => {
       resolveRefresh = resolve;
     });
 
-    const mockRefreshHandler = vi.fn().mockImplementation(() => {
-      refreshCallCount++;
-      return refreshPromise;
-    });
+    const mockRefreshHandler = vi.fn().mockImplementation(() => refreshPromise);
 
     configureRefreshHandler(mockRefreshHandler);
 

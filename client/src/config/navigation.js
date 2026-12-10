@@ -4,18 +4,23 @@ import { ROUTES } from './routes.js';
 export const NAV_ITEMS_BY_ROLE = {
   [ROLES.TRAINEE]: [
     {
-      label: 'My Learning',
-      to: ROUTES.TRAINEE_DASHBOARD,
-      icon: 'graduationCap',
-    },
-    {
-      label: 'Course Catalog',
-      to: ROUTES.TRAINEE_COURSES,
+      label: 'Explore Courses',
+      to: ROUTES.TRAINEE_EXPLORE,
       icon: 'bookOpen',
     },
     {
-      label: 'Skill Gaps',
-      to: ROUTES.TRAINEE_COMPETENCIES,
+      label: 'Overview',
+      to: ROUTES.TRAINEE_OVERVIEW,
+      icon: 'graduationCap',
+    },
+    {
+      label: 'My Courses',
+      to: ROUTES.TRAINEE_MY_COURSES,
+      icon: 'bookOpen',
+    },
+    {
+      label: 'Support',
+      to: ROUTES.TRAINEE_SUPPORT,
       icon: 'trendingUp',
     },
     {
@@ -36,11 +41,6 @@ export const NAV_ITEMS_BY_ROLE = {
       icon: 'bookOpen',
     },
     {
-      label: 'Competencies',
-      to: ROUTES.MANAGE_COMPETENCIES,
-      icon: 'trendingUp',
-    },
-    {
       label: 'Profile',
       to: ROUTES.PROFILE,
       icon: 'user',
@@ -48,14 +48,29 @@ export const NAV_ITEMS_BY_ROLE = {
   ],
   [ROLES.ADMIN]: [
     {
-      label: 'Pending Trainers',
+      label: 'Overview',
+      to: ROUTES.ADMIN_OVERVIEW,
+      icon: 'layoutDashboard',
+    },
+    {
+      label: 'Trainers & Users',
       to: ROUTES.ADMIN_TRAINERS,
       icon: 'userCheck',
     },
     {
-      label: 'Competencies',
-      to: ROUTES.MANAGE_COMPETENCIES,
-      icon: 'trendingUp',
+      label: 'Courses',
+      to: ROUTES.ADMIN_COURSES,
+      icon: 'bookOpen',
+    },
+    {
+      label: 'Support Desk',
+      to: ROUTES.ADMIN_TICKETS,
+      icon: 'lifeBuoy',
+    },
+    {
+      label: 'Homepage Banners',
+      to: ROUTES.ADMIN_BANNERS,
+      icon: 'image',
     },
     {
       label: 'Profile',

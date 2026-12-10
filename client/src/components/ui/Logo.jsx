@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn.js';
 
 /**
  * Displays the Capacity Connect brand logo using CSS crop framing over
- * /brand/capacity-connect-logo.png without modifying the source asset.
+ * /brand/new-capacity-connect-logo.png without modifying the source asset.
  */
 export function Logo({
   variant = 'full',
@@ -26,7 +26,7 @@ export function Logo({
 
   const frame = (
     <span className={cn('logo', variantClass, className)} style={style}>
-      <img src="/brand/capacity-connect-logo.png" alt="Capacity Connect" decoding="async" />
+      <img src="/brand/new-capacity-connect-logo.png" alt="Capacity Connect" decoding="async" />
     </span>
   );
 

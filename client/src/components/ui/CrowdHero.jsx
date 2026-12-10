@@ -681,10 +681,6 @@ export function CrowdHero({
         </svg>
       </div>
       <div className="hero">
-        <span className="kick">
-          <i />
-          Competency-based learning
-        </span>
         <h1>
           <span className="w">Find</span> <span className="w">your</span>{' '}
           <span className="ph p1">
@@ -703,9 +699,6 @@ export function CrowdHero({
           <Link className="btn pri" to={primaryCtaTo}>
             {primaryCtaLabel}
           </Link>
-          <a className="btn" href="#how-it-works">
-            See how it works
-          </a>
         </div>
       </div>
       <div className="crowd" aria-hidden="true" />

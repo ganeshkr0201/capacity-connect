@@ -72,7 +72,7 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
 }
 
-/* Capacity Connect Brand Logo (framed over 1774x887 asset without editing source image) */
+/* Capacity Connect Brand Logo (framed over 1200x600 capacityConnect.svg without editing source image) */
 .logo {
   position: relative;
   display: block;
@@ -86,46 +86,46 @@ h1, h2, h3, h4, h5, h6 {
   position: absolute;
   max-width: none;
   height: auto;
-  top: -56.8%;
+  top: -54.93%;
 }
 
 .logo--full {
-  aspect-ratio: 1408 / 403;
+  aspect-ratio: 940 / 284;
 }
 
 .logo--full img {
-  width: 126%;
-  left: -13.07%;
+  width: 127.66%;
+  left: -13.83%;
 }
 
 .logo--mark {
-  aspect-ratio: 436 / 403;
+  aspect-ratio: 285 / 284;
 }
 
 .logo--mark img {
-  width: 406.9%;
-  left: -42.2%;
+  width: 421.05%;
+  left: -45.61%;
 }
 
 .logo--responsive {
   --logo-h: 36px;
-  aspect-ratio: 436 / 403;
+  aspect-ratio: 285 / 284;
 }
 
 .logo--responsive img {
-  width: 406.9%;
-  left: -42.2%;
+  width: 421.05%;
+  left: -45.61%;
 }
 
 @media (min-width: 640px) {
   .logo--responsive {
     --logo-h: 40px;
-    aspect-ratio: 1408 / 403;
+    aspect-ratio: 940 / 284;
   }
 
   .logo--responsive img {
-    width: 126%;
-    left: -13.07%;
+    width: 127.66%;
+    left: -13.83%;
   }
 }
 
@@ -137,6 +137,31 @@ h1, h2, h3, h4, h5, h6 {
 
 .logo--auth {
   --logo-h: 48px;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  [data-testid='certificate-print-area'],
+  [data-testid='certificate-print-area'] * {
+    visibility: visible;
+  }
+
+  [data-testid='certificate-print-area'] {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: auto;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
 }
 
 @media (min-width: 640px) {

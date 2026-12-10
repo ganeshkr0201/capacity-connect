@@ -43,10 +43,10 @@ export default defineConfig(({ mode }) => {
         tags.push(`    <link rel="canonical" href="${siteOrigin}/" />`);
         tags.push(`    <meta property="og:url" content="${siteOrigin}/" />`);
         tags.push(
-          `    <meta property="og:image" content="${siteOrigin}/brand/capacity-connect-logo.png" />`
+          `    <meta property="og:image" content="${siteOrigin}/brand/new-capacity-connect-logo.png" />`
         );
         tags.push(
-          `    <meta name="twitter:image" content="${siteOrigin}/brand/capacity-connect-logo.png" />`
+          `    <meta name="twitter:image" content="${siteOrigin}/brand/new-capacity-connect-logo.png" />`
         );
       }
       if (gscToken) {

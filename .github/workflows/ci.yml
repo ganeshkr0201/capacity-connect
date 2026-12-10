@@ -11,6 +11,12 @@ jobs:
     name: Lint, Build & Test
     runs-on: ubuntu-latest
 
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -18,32 +24,22 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          # Use Node 22 LTS — Node 20 is deprecated on GitHub Actions runners
-          node-version: 22
+          node-version: 20
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci
 
       - name: Build shared package
         run: npm run build:shared
 
-      - name: Lint server
-        run: npx eslint server/src/
-
-      - name: Lint client
-        run: npx eslint client/src/
+      - name: Run linter
+        run: npm run lint
 
       - name: Run server tests
-        # The server test suite spins up its own MongoMemoryReplSet internally.
-        # We do NOT use an external MongoDB service here — mongodb-memory-server
-        # downloads and manages a real mongod binary inside the test process,
-        # which correctly supports replica-set transactions.
         run: npm run test:server
         env:
           NODE_ENV: test
-          # mongodb-memory-server ignores MONGODB_URI and sets it dynamically;
-          # we must still provide a valid-looking value for the Zod env schema.
           MONGODB_URI: mongodb://localhost:27017/capacity-connect-test
           JWT_ACCESS_SECRET: ci-test-access-secret-that-is-at-least-32-characters
           JWT_REFRESH_SECRET: ci-test-refresh-secret-that-is-at-least-32-characters
@@ -57,3 +53,10 @@ jobs:
 
       - name: Build client
         run: npm run build:client
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        run: npm run test:e2e
+

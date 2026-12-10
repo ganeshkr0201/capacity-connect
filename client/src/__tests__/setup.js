@@ -1,37 +1,53 @@
 import '@testing-library/jest-dom/vitest';
 
-/**
- * jsdom does not implement BroadcastChannel, and Node's native
- * implementation delivers events that jsdom's Event classes reject.
- * The auth refresh coordinator relies on it for cross-tab messaging,
- * so force an in-memory implementation for the test environment.
- */
-{
-  const channels = new Map();
+// jsdom does not implement BroadcastChannel, and the Node global one does not
+// deliver inside the vitest jsdom realm. Install a lightweight in-realm stub so
+// refresh coordination (cross-tab token broadcasts) can be exercised in tests.
+if (typeof globalThis.window !== 'undefined' || typeof window !== 'undefined') {
+  const registries = new Map();
 
-  class BroadcastChannelPolyfill {
+  class BroadcastChannelStub {
     constructor(name) {
-      this.name = name;
+      this.name = String(name);
       this.onmessage = null;
-      this.closed = false;
-      if (!channels.has(name)) channels.set(name, new Set());
-      channels.get(name).add(this);
+      if (!registries.has(this.name)) registries.set(this.name, new Set());
+      registries.get(this.name).add(this);
     }
 
     postMessage(data) {
-      if (this.closed) return;
-      for (const peer of channels.get(this.name) || []) {
-        if (peer !== this && !peer.closed && typeof peer.onmessage === 'function') {
-          peer.onmessage({ data, target: peer.name });
+      const listeners = registries.get(this.name) || new Set();
+      for (const channel of listeners) {
+        if (channel === this) continue;
+        const event = { data };
+        if (typeof channel.onmessage === 'function') {
+          channel.onmessage(event);
+        }
+        for (const handler of channel._messageListeners || []) {
+          handler(event);
         }
       }
     }
 
+    addEventListener(type, handler) {
+      if (type !== 'message') return;
+      if (!this._messageListeners) this._messageListeners = new Set();
+      this._messageListeners.add(handler);
+    }
+
+    removeEventListener(type, handler) {
+      if (type !== 'message' || !this._messageListeners) return;
+      this._messageListeners.delete(handler);
+    }
+
     close() {
-      this.closed = true;
-      channels.get(this.name)?.delete(this);
+      (registries.get(this.name) || new Set()).delete(this);
+      if (registries.get(this.name)?.size === 0) registries.delete(this.name);
     }
   }
 
-  globalThis.BroadcastChannel = BroadcastChannelPolyfill;
+  globalThis.BroadcastChannel = BroadcastChannelStub;
+  if (typeof window !== 'undefined') {
+    window.BroadcastChannel = BroadcastChannelStub;
+  }
 }
+

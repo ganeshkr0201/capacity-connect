@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600">
+  <defs>
+    
+    <linearGradient id="cMainGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050D2E" />
+      <stop offset="45%" stop-color="#233A8C" />
+      <stop offset="100%" stop-color="#0A66E8" />
+    </linearGradient>
+    <linearGradient id="cAccentGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0B63E5" />
+      <stop offset="55%" stop-color="#233A8C" />
+      <stop offset="100%" stop-color="#050D2E" />
+    </linearGradient>
+  </defs>
+
+  
+  <rect width="1200" height="600" fill="#FFFFFF" />
+
+  
+  <g fill="#050D2E">
+    <polygon points="135,232 246,166 340,174 282,226 205,222 162,248" />
+    <rect x="163" y="232" width="5" height="44" />
+    <polygon points="159,274 172,274 174,296 157,296" />
+  </g>
+
+  
+  <path d="M 358,252 C 330,214 275,204 232,228 C 185,254 172,320 202,374 C 232,428 308,442 368,402 L 404,376 C 348,386 286,374 260,334 C 236,298 258,254 306,252 C 328,251 344,258 358,270 L 388,256 Z" fill="url(#cMainGrad)" />
+  <path d="M 232,272 C 204,312 214,376 262,406 C 292,424 334,424 368,402 C 322,402 276,384 256,348 C 242,322 244,294 262,272 Z" fill="url(#cAccentGrad)" />
+
+  
+  <rect x="362" y="212" width="24" height="24" rx="2" fill="#233A8C" />
+  <rect x="394" y="186" width="18" height="18" rx="2" fill="#0B63E5" />
+  <rect x="390" y="238" width="16" height="16" rx="2" fill="#233A8C" />
+
+  
+  <g fill="#050D2E">
+    <path d="M 326,348 C 304,332 280,330 262,334 L 266,316 C 288,314 310,322 326,348 Z" />
+    <path d="M 326,348 C 348,332 372,330 390,334 L 386,316 C 364,314 342,322 326,348 Z" />
+    <path d="M 326,352 C 306,338 284,338 268,342 L 270,335 C 288,331 308,334 326,352 Z" />
+    <path d="M 326,352 C 346,338 368,338 384,342 L 382,335 C 364,331 344,334 326,352 Z" />
+  </g>
+
+  
+  <line x1="466" y1="226" x2="466" y2="386" stroke="#B8BCC4" stroke-width="3" stroke-linecap="round" />
+
+  
+  <g font-family="&#39;Montserrat&#39;, &#39;Segoe UI&#39;, Arial, sans-serif" font-weight="800" font-size="78" letter-spacing="8" fill="#050D2E">
+    <text x="512" y="308">CAPACITY</text>
+  </g>
+  
+  <polygon points="656,282 640,308 672,308" fill="#233A8C" />
+
+  
+  <g font-family="&#39;Montserrat&#39;, &#39;Segoe UI&#39;, Arial, sans-serif" font-weight="600" font-size="40" letter-spacing="23" fill="#233A8C">
+    <text x="516" y="366">CONNECT</text>
+  </g>
+</svg>

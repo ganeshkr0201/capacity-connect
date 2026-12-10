@@ -12,9 +12,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/__tests__/setup.js'],
     include: ['src/**/*.test.{js,jsx}'],
-    // Complex UI interaction tests (CourseEditor, TraineeLearnPage) take >5 s
-    // on slower machines — raise the per-test timeout to 15 s.
-    testTimeout: 15000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],

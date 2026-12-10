@@ -28,7 +28,7 @@ export const SEO_CONFIG = {
     : '',
   siteName: SITE.name,
   defaultDescription: SITE.tagline,
-  defaultImagePath: '/brand/capacity-connect-logo.png',
+  defaultImagePath: '/brand/new-capacity-connect-logo.png',
   defaultLocale: 'en_IN',
   googleSiteVerification: import.meta.env.VITE_GOOGLE_SITE_VERIFICATION || '',
 };
