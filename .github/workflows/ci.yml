@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    name: Lint, Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # Use Node 22 LTS — Node 20 is deprecated on GitHub Actions runners
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build:shared
+
+      - name: Lint server
+        run: npm run lint --workspace=server
+
+      - name: Lint client
+        run: npm run lint --workspace=client
+
+      - name: Run server tests
+        # The server test suite spins up its own MongoMemoryReplSet internally.
+        # We do NOT use an external MongoDB service here — mongodb-memory-server
+        # downloads and manages a real mongod binary inside the test process,
+        # which correctly supports replica-set transactions.
+        run: npm run test:server
+        env:
+          NODE_ENV: test
+          # mongodb-memory-server ignores MONGODB_URI and sets it dynamically;
+          # we must still provide a valid-looking value for the Zod env schema.
+          MONGODB_URI: mongodb://localhost:27017/capacity-connect-test
+          JWT_ACCESS_SECRET: ci-test-access-secret-that-is-at-least-32-characters
+          JWT_REFRESH_SECRET: ci-test-refresh-secret-that-is-at-least-32-characters
+          CORS_ORIGIN: http://localhost:5173
+
+      - name: Run client tests
+        run: npm run test:client
+
+      - name: Build server
+        run: npm run build:server
+
+      - name: Build client
+        run: npm run build:client
