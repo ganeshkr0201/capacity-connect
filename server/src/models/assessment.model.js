@@ -51,8 +51,8 @@ const assessmentSchema = new mongoose.Schema(
     },
     passingScore: {
       type: Number,
-      default: 70,
-      min: 0,
+      default: 80,
+      min: 80,
       max: 100,
     },
     status: {

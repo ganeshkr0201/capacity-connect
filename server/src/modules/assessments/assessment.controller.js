@@ -4,6 +4,10 @@ import { Course } from '../../models/course.model.js';
 import { Enrollment } from '../../models/enrollment.model.js';
 import { Assessment } from '../../models/assessment.model.js';
 import { AssessmentAttempt } from '../../models/assessmentAttempt.model.js';
+import {
+  evaluateAndIssueCertificate,
+  getCertificateStatus,
+} from '../../services/certificate.service.js';
 import { ApiResponse } from '../../utils/ApiResponse.js';
 import { ApiError } from '../../utils/ApiError.js';
 
@@ -90,7 +94,20 @@ export async function getCourseAssessments(req, res, next) {
       return obj;
     });
 
-    return ApiResponse.success(res, { assessments: sanitized });
+    let courseCompletion = null;
+    if (!isAdmin && !isOwner) {
+      const status = await getCertificateStatus(req.user._id, course._id);
+      courseCompletion = {
+        allLessonsCompleted: status.allLessonsCompleted,
+        lessonsCompleted: status.lessonsCompleted,
+        totalLessons: status.totalLessons,
+      };
+    }
+
+    return ApiResponse.success(res, {
+      assessments: sanitized,
+      ...(courseCompletion ? { courseCompletion } : {}),
+    });
   } catch (error) {
     next(error);
   }
@@ -121,6 +138,13 @@ export async function submitAssessment(req, res, next) {
     });
     if (!enrollment) {
       throw ApiError.forbidden('You must be enrolled in this course to submit an assessment');
+    }
+
+    if (req.user.role === ROLES.TRAINEE) {
+      const completion = await getCertificateStatus(req.user._id, assessment.courseId);
+      if (completion.totalLessons > 0 && !completion.allLessonsCompleted) {
+        throw ApiError.forbidden('Complete all course modules before taking the final exam');
+      }
     }
 
     const answerMap = new Map(
@@ -161,7 +185,8 @@ export async function submitAssessment(req, res, next) {
     }
 
     const score = totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 100) : 0;
-    const passed = score >= assessment.passingScore;
+    const requiredPass = Math.max(80, assessment.passingScore || 80);
+    const passed = score >= requiredPass;
 
     const attempt = await AssessmentAttempt.create({
       assessmentId: assessment._id,
@@ -173,10 +198,16 @@ export async function submitAssessment(req, res, next) {
       submittedAt: new Date(),
     });
 
+    const certificate = passed
+      ? await evaluateAndIssueCertificate(req.user._id, assessment.courseId)
+      : null;
+
     return ApiResponse.created(res, {
       attempt: attempt.toJSON(),
       score,
       passed,
+      passingScore: requiredPass,
+      certificate,
       breakdown,
     });
   } catch (error) {

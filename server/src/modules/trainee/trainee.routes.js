@@ -15,12 +15,17 @@ import {
   registerForEvent,
 } from './trainee.controller.js';
 import {
+  getCourseCertificateStatus,
   getLearnState,
   getLessonNote,
   getLessonRating,
+  getMyCertificates,
   lessonNoteSchema,
   lessonRatingSchema,
+  recordCourseWatchProgress,
   saveVideoProgress,
+  traineeSignatureSchema,
+  updateCertificateSignature,
   upsertLessonNote,
   upsertLessonRating,
   videoProgressSchema,
@@ -31,6 +36,7 @@ import {
   submitAssignment,
   uploadAssignmentFile,
 } from './assignment.controller.js';
+import { analyzeSkillGap, handleResumeUpload } from './skillGap.controller.js';
 
 export const traineeRoutes = Router();
 
@@ -44,6 +50,13 @@ traineeRoutes.get('/tickets', listMyTickets);
 traineeRoutes.post('/tickets', validate(createTicketSchema), createTicket);
 traineeRoutes.post('/callbacks', validate(createCallbackSchema), createCallback);
 
+traineeRoutes.get('/certificates', getMyCertificates);
+traineeRoutes.get('/certificates/:courseId/status', getCourseCertificateStatus);
+traineeRoutes.patch(
+  '/certificates/:courseId/signature',
+  validate(traineeSignatureSchema),
+  updateCertificateSignature
+);
 traineeRoutes.get('/learn/:courseId/state', getLearnState);
 traineeRoutes.patch(
   '/learn/:courseId/lessons/:lessonId/progress',
@@ -70,3 +83,5 @@ traineeRoutes.post(
   submitAssignment
 );
 traineeRoutes.get('/submissions/:submissionId/file', downloadSubmissionFile);
+traineeRoutes.post('/courses/:courseId/watch', recordCourseWatchProgress);
+traineeRoutes.post('/skill-gap/analyze', handleResumeUpload, analyzeSkillGap);

@@ -76,7 +76,7 @@ describe('Assessments & Submissions API', () => {
       .set('Authorization', `Bearer ${trainerToken}`)
       .send({
         title: 'Safety Readiness Quiz',
-        passingScore: 70,
+        passingScore: 80,
         status: ASSESSMENT_STATUS.ACTIVE,
         questions: [
           {

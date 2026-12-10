@@ -14,9 +14,13 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRY: z.string().default('7d'),
 
   EMAIL_FROM: z.string().email().optional().default('noreply@capacityconnect.com'),
+  SUPPORT_EMAIL: z.string().email().optional().default('support@capacityconnect.in'),
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM: z.string().optional(),
   OTP_FROM_EMAIL: z.string().optional(),
+  TECH_NEWS_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
 
   REDIS_URL: z.string().optional(),
 

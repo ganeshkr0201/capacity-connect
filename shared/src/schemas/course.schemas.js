@@ -39,7 +39,9 @@ export const createCourseSchema = z
       .max(5000, 'Description must be at most 5000 characters')
       .trim(),
     category: z.string().min(1, 'Category is required').max(100).trim(),
-    difficulty: z.enum([DIFFICULTY.BEGINNER, DIFFICULTY.INTERMEDIATE, DIFFICULTY.ADVANCED]),
+    difficulty: z
+      .enum([DIFFICULTY.BEGINNER, DIFFICULTY.INTERMEDIATE, DIFFICULTY.ADVANCED])
+      .default(DIFFICULTY.BEGINNER),
     duration: z.coerce.number().int().min(1, 'Duration must be at least 1 hour').max(1000).optional(),
     thumbnailUrl: z.string().max(1000).trim().optional().nullable(),
     aboutPoints: z.array(z.union([z.string().max(500), z.record(z.unknown())])).max(30).optional(),
@@ -63,5 +65,14 @@ export const updateCourseSchema = createCourseSchema
 export const lessonProgressSchema = z
   .object({
     completed: z.boolean().default(true),
+  })
+  .strict();
+
+export const generateCourseDescriptionSchema = z
+  .object({
+    title: z.string().trim().min(3, 'Course title must be at least 3 characters').max(200),
+    description: z.string().trim().max(5000).optional().nullable(),
+    category: z.string().trim().max(100).optional().nullable(),
+    difficulty: z.string().trim().max(50).optional().nullable(),
   })
   .strict();

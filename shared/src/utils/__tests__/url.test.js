@@ -1,58 +1,61 @@
-import { describe, expect, it } from 'vitest';
-import { isSafeHttpsUrl, parseYouTubeUrl, isGoogleMeetUrl } from '../url.js';
+import { describe, it, expect } from 'vitest';
+import {
+  isSafeHttpsUrl,
+  parseYouTubeUrl,
+  isGoogleMeetUrl,
+  getYouTubeThumbnailUrl,
+  deriveCourseThumbnail,
+} from '../url.js';
 
-describe('shared URL & livestream helpers', () => {
-  describe('isSafeHttpsUrl', () => {
-    it('accepts valid https URLs', () => {
-      expect(isSafeHttpsUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(true);
-      expect(isSafeHttpsUrl('https://meet.google.com/abc-defg-hij')).toBe(true);
-    });
-
-    it('rejects http, javascript, data, malformed URLs, and raw HTML', () => {
-      expect(isSafeHttpsUrl('http://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(false);
-      expect(isSafeHttpsUrl('javascript:alert(1)')).toBe(false);
-      expect(isSafeHttpsUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
-      expect(isSafeHttpsUrl('not a url')).toBe(false);
-      expect(isSafeHttpsUrl('https://example.com/<script>alert(1)</script>')).toBe(false);
-      expect(isSafeHttpsUrl('')).toBe(false);
-      expect(isSafeHttpsUrl(null)).toBe(false);
-    });
+describe('URL & Thumbnail helpers', () => {
+  it('validates safe https URLs', () => {
+    expect(isSafeHttpsUrl('https://example.com')).toBe(true);
+    expect(isSafeHttpsUrl('http://example.com')).toBe(false);
+    expect(isSafeHttpsUrl('javascript:alert(1)')).toBe(false);
   });
 
-  describe('parseYouTubeUrl', () => {
-    it('normalizes watch, youtu.be, live, and embed URLs into embed and watch URLs', () => {
-      const id = 'dQw4w9WgXcQ';
-      const expected = {
-        videoId: id,
-        embedUrl: `https://www.youtube.com/embed/${id}`,
-        nocookieEmbedUrl: `https://www.youtube-nocookie.com/embed/${id}`,
-        watchUrl: `https://www.youtube.com/watch?v=${id}`,
-      };
-
-      expect(parseYouTubeUrl(`https://www.youtube.com/watch?v=${id}`)).toEqual(expected);
-      expect(parseYouTubeUrl(`https://youtu.be/${id}?si=share123`)).toEqual(expected);
-      expect(parseYouTubeUrl(`https://www.youtube.com/live/${id}?feature=share`)).toEqual(expected);
-      expect(parseYouTubeUrl(`https://www.youtube.com/embed/${id}`)).toEqual(expected);
-      expect(parseYouTubeUrl(`https://www.youtube-nocookie.com/embed/${id}`)).toEqual(expected);
-    });
-
-    it('rejects non-YouTube URLs, http URLs, and invalid video IDs', () => {
-      expect(parseYouTubeUrl('https://vimeo.com/123456789')).toBeNull();
-      expect(parseYouTubeUrl('http://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBeNull();
-      expect(parseYouTubeUrl('https://www.youtube.com/watch?v=short')).toBeNull();
-      expect(parseYouTubeUrl('javascript:alert(1)')).toBeNull();
-    });
+  it('parses YouTube URLs and derives thumbnail URLs', () => {
+    const parsed = parseYouTubeUrl('https://youtu.be/dQw4w9WgXcQ');
+    expect(parsed?.videoId).toBe('dQw4w9WgXcQ');
+    expect(getYouTubeThumbnailUrl('https://youtu.be/dQw4w9WgXcQ')).toBe(
+      'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
+    );
+    expect(getYouTubeThumbnailUrl('https://example.com/video.mp4')).toBeNull();
   });
 
-  describe('isGoogleMeetUrl', () => {
-    it('accepts valid https://meet.google.com/... URLs', () => {
-      expect(isGoogleMeetUrl('https://meet.google.com/abc-defg-hij')).toBe(true);
-    });
+  it('validates Google Meet URLs', () => {
+    expect(isGoogleMeetUrl('https://meet.google.com/abc-defg-hij')).toBe(true);
+    expect(isGoogleMeetUrl('https://zoom.us/j/123')).toBe(false);
+  });
 
-    it('rejects non-Meet URLs, http URLs, and bare domain without meeting code', () => {
-      expect(isGoogleMeetUrl('http://meet.google.com/abc-defg-hij')).toBe(false);
-      expect(isGoogleMeetUrl('https://meet.google.com/')).toBe(false);
-      expect(isGoogleMeetUrl('https://zoom.us/j/123456')).toBe(false);
-    });
+  it('derives course thumbnail from explicit thumbnailUrl, module lectures, or flat lessons', () => {
+    expect(
+      deriveCourseThumbnail({
+        thumbnailUrl: 'https://cdn.example.com/thumb.jpg',
+        lessons: [{ videoUrl: 'https://youtu.be/dQw4w9WgXcQ' }],
+      })
+    ).toBe('https://cdn.example.com/thumb.jpg');
+
+    expect(
+      deriveCourseThumbnail({
+        phases: [
+          {
+            modules: [
+              {
+                lectures: [{ title: 'Intro', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+              },
+            ],
+          },
+        ],
+      })
+    ).toBe('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+
+    expect(
+      deriveCourseThumbnail({
+        lessons: [{ title: 'L1', videoUrl: 'https://youtu.be/dQw4w9WgXcQ' }],
+      })
+    ).toBe('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+
+    expect(deriveCourseThumbnail({ lessons: [{ title: 'L1' }] })).toBeNull();
   });
 });

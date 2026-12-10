@@ -15,8 +15,8 @@ const storedObjectSchema = new mongoose.Schema(
 export const StoredObject =
   mongoose.models.StoredObject || mongoose.model('StoredObject', storedObjectSchema);
 
-export async function putObject({ buffer, contentType, originalName }) {
-  const objectKey = `assignments/${crypto.randomUUID()}`;
+export async function putObject({ buffer, contentType, originalName, prefix = 'assignments' }) {
+  const objectKey = `${prefix}/${crypto.randomUUID()}`;
   await StoredObject.create({
     key: objectKey,
     contentType,
@@ -29,4 +29,9 @@ export async function putObject({ buffer, contentType, originalName }) {
 
 export async function getObject(objectKey) {
   return StoredObject.findOne({ key: objectKey });
+}
+
+export async function deleteObject(objectKey) {
+  if (!objectKey) return null;
+  return StoredObject.deleteOne({ key: objectKey });
 }

@@ -42,7 +42,11 @@ export const createAssessmentSchema = z
       .max(200)
       .trim(),
     description: z.string().max(2000).trim().optional().nullable(),
-    passingScore: z.coerce.number().min(0).max(100).default(70),
+    passingScore: z.coerce
+      .number()
+      .min(80, 'Minimum passing score is 80%')
+      .max(100, 'Passing score cannot exceed 100%')
+      .default(80),
     status: z.enum(Object.values(ASSESSMENT_STATUS)).optional(),
     questions: z
       .array(questionSchema)

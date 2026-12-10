@@ -9,6 +9,11 @@ import {
   LessonNote,
   LessonRating,
 } from '../../models/traineePortal.models.js';
+import { Certificate } from '../../models/certificate.model.js';
+import {
+  evaluateAndIssueCertificate,
+  getCertificateStatus,
+} from '../../services/certificate.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { ApiResponse } from '../../utils/ApiResponse.js';
 
@@ -17,6 +22,7 @@ export const videoProgressSchema = z
     positionSeconds: z.coerce.number().min(0).max(86400),
     watchedSecondsDelta: z.coerce.number().min(0).max(3600).default(0),
     durationSeconds: z.coerce.number().min(0).max(86400).default(0),
+    completed: z.boolean().optional(),
   })
   .strict();
 
@@ -116,6 +122,7 @@ export async function saveVideoProgress(req, res, next) {
     const effectiveDuration = durationSeconds || existing?.durationSeconds || 0;
     const reachedCompletion =
       Boolean(existing?.completed) ||
+      Boolean(req.body.completed) ||
       (effectiveDuration > 0 && nextWatched / effectiveDuration >= 0.9);
 
     const progress = await LectureProgress.findOneAndUpdate(
@@ -170,10 +177,125 @@ export async function saveVideoProgress(req, res, next) {
       await enrollment.save();
     }
 
+    const completedRecords = await LectureProgress.find({
+      userId: req.user._id,
+      courseId: course._id,
+      completed: true,
+    })
+      .select('lessonId')
+      .lean();
+    const completedIdSet = new Set([
+      ...completedRecords.map((r) => String(r.lessonId)),
+      ...(enrollment.completedLessons || []).map((id) => id.toString()),
+    ]);
+    const completedLessonIds = Array.from(completedIdSet);
+    const totalLessons = allLessonIds.length;
+    const completedCount = completedLessonIds.length;
+    const isExamUnlocked = totalLessons === 0 || completedCount >= totalLessons;
+
+    const certificate = reachedCompletion
+      ? await evaluateAndIssueCertificate(req.user._id, course._id)
+      : null;
+    const certStatus = await getCertificateStatus(req.user._id, course._id);
+
+    const activities = await DailyActivity.find({
+      userId: req.user._id,
+      $or: [{ minutesWatched: { $gt: 0 } }, { questionsAttempted: { $gt: 0 } }],
+    })
+      .select('dateKey')
+      .lean();
+
     return ApiResponse.success(res, {
       progress: progress.toJSON(),
       enrollment: enrollment.toJSON(),
+      completedLessonIds,
+      completedCount,
+      totalLessons,
+      isExamUnlocked,
+      certificate,
+      certificateEligibility: {
+        eligible: certStatus.eligible,
+        allLessonsCompleted: certStatus.allLessonsCompleted,
+        lessonsCompleted: certStatus.lessonsCompleted,
+        totalLessons: certStatus.totalLessons,
+        bestScore: certStatus.bestScore,
+        requiredScore: certStatus.requiredScore,
+      },
+      streakDays: activities.length,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getMyCertificates(req, res, next) {
+  try {
+    const certificates = await Certificate.find({
+      userId: req.user._id,
+      scorePercentage: { $gte: 80 },
+    }).sort({ issuedAt: -1 });
+    return ApiResponse.success(res, {
+      certificates: certificates.map((c) => c.toJSON()),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getCourseCertificateStatus(req, res, next) {
+  try {
+    const { courseId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(courseId)) {
+      throw ApiError.badRequest('Invalid course ID');
+    }
+    const status = await getCertificateStatus(req.user._id, courseId);
+    return ApiResponse.success(res, {
+      status: {
+        eligible: status.eligible,
+        allLessonsCompleted: status.allLessonsCompleted,
+        lessonsCompleted: status.lessonsCompleted,
+        totalLessons: status.totalLessons,
+        bestScore: status.bestScore,
+        requiredScore: status.requiredScore,
+        certificate: status.certificate,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export const traineeSignatureSchema = z
+  .object({
+    traineeSignature: z
+      .string()
+      .trim()
+      .min(2, 'Signature must be at least 2 characters')
+      .max(80, 'Signature must be at most 80 characters'),
+  })
+  .strict();
+
+export async function updateCertificateSignature(req, res, next) {
+  try {
+    const { courseId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(courseId)) {
+      throw ApiError.badRequest('Invalid course ID');
+    }
+    const status = await getCertificateStatus(req.user._id, courseId);
+    if (!status.eligible || !status.certificate) {
+      throw ApiError.forbidden(
+        'Complete all course modules and pass the exam with at least 80% first'
+      );
+    }
+    const cert = await Certificate.findOneAndUpdate(
+      { userId: req.user._id, courseId },
+      { $set: { traineeSignature: req.body.traineeSignature } },
+      { new: true }
+    );
+    if (!cert) {
+      throw ApiError.notFound('Certificate not found for this course');
+    }
+    return ApiResponse.success(res, { certificate: cert.toJSON() });
   } catch (error) {
     next(error);
   }
@@ -236,6 +358,37 @@ export async function upsertLessonRating(req, res, next) {
       { upsert: true, new: true }
     );
     return ApiResponse.success(res, { rating: rating.toJSON() });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function recordCourseWatchProgress(req, res, next) {
+  try {
+    const { courseId } = req.params;
+    await requireEnrolledCourse(courseId, req.user._id);
+
+    const watchedSeconds = Math.max(1, Number(req.body?.watchedSeconds || 60));
+    const addedMinutes = Math.max(1, Math.round(watchedSeconds / 60));
+    const todayKey = new Date().toISOString().slice(0, 10);
+
+    const todayActivity = await DailyActivity.findOneAndUpdate(
+      { userId: req.user._id, dateKey: todayKey },
+      { $inc: { minutesWatched: addedMinutes } },
+      { upsert: true, new: true }
+    );
+
+    const activities = await DailyActivity.find({
+      userId: req.user._id,
+      $or: [{ minutesWatched: { $gt: 0 } }, { questionsAttempted: { $gt: 0 } }],
+    })
+      .select('dateKey')
+      .lean();
+
+    return ApiResponse.success(res, {
+      streakDays: activities.length,
+      todayMinutesWatched: todayActivity?.minutesWatched ?? addedMinutes,
+    });
   } catch (error) {
     next(error);
   }

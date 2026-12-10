@@ -10,7 +10,7 @@ async function bootstrap() {
     // Connect to MongoDB
     await connectDatabase();
 
-    // Create Express app + HTTP server
+    // Create Express app + HTTP/Socket.IO server
     const app = createApp();
     const httpServer = http.createServer(app);
     const io = attachSocketServer(httpServer, { corsOrigin: env.CORS_ORIGIN });
@@ -42,6 +42,7 @@ async function bootstrap() {
 
     process.on('SIGTERM', () => shutdown('SIGTERM'));
     process.on('SIGINT', () => shutdown('SIGINT'));
+
   } catch (error) {
     logger.error(`Failed to start server: ${error?.message || 'Unknown error'}`);
     process.exit(1);
@@ -49,3 +50,4 @@ async function bootstrap() {
 }
 
 bootstrap();
+

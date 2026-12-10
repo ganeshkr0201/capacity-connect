@@ -11,6 +11,8 @@ import {
 } from '../../models/traineePortal.models.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { ApiResponse } from '../../utils/ApiResponse.js';
+import { logger } from '../../config/logger.js';
+import { sendSupportNotificationEmail } from '../../services/mail.service.js';
 
 export const createTicketSchema = z
   .object({
@@ -39,7 +41,7 @@ export async function getExploreMeta(_req, res, next) {
       categories: categories.map((c) => c.name),
       masterclass: masterclass ? masterclass.toJSON() : null,
       testimonials,
-      counsellorPhone: '+91 1800-000-26075',
+      counsellorPhone: '+91 6205106008',
     });
   } catch (error) {
     next(error);
@@ -132,6 +134,19 @@ export async function createTicket(req, res, next) {
       subject: req.body.subject,
       description: req.body.description,
     });
+
+    try {
+      await sendSupportNotificationEmail({
+        type: 'ticket',
+        ticketId: ticket.id || ticket._id?.toString(),
+        user: req.user,
+        subject: ticket.subject,
+        description: ticket.description,
+      });
+    } catch (mailErr) {
+      logger.warn(`Support ticket email notification failed: ${mailErr.message}`);
+    }
+
     return ApiResponse.created(res, { ticket });
   } catch (error) {
     next(error);
@@ -150,6 +165,19 @@ export async function createCallback(req, res, next) {
       phone,
       notes: notes || '',
     });
+
+    try {
+      await sendSupportNotificationEmail({
+        type: 'callback',
+        ticketId: callback.id || callback._id?.toString(),
+        user: req.user,
+        phone: callback.phone,
+        notes: callback.notes,
+      });
+    } catch (mailErr) {
+      logger.warn(`Callback email notification failed: ${mailErr.message}`);
+    }
+
     return ApiResponse.created(res, { callback });
   } catch (error) {
     next(error);

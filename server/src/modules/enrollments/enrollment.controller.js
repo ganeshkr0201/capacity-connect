@@ -23,9 +23,11 @@ export async function enrollInCourse(req, res, next) {
     });
 
     if (existing) {
+      const liveCount = await Enrollment.countDocuments({ courseId: course._id });
       return ApiResponse.success(res, {
         enrollment: existing.toJSON(),
         alreadyEnrolled: true,
+        enrolledCount: liveCount,
       });
     }
 
@@ -37,9 +39,13 @@ export async function enrollInCourse(req, res, next) {
       progressPercent: 0,
     });
 
+    const liveCount = await Enrollment.countDocuments({ courseId: course._id });
+    await Course.updateOne({ _id: course._id }, { $set: { enrolledCount: liveCount } });
+
     return ApiResponse.created(res, {
       enrollment: enrollment.toJSON(),
       alreadyEnrolled: false,
+      enrolledCount: liveCount,
     });
   } catch (error) {
     next(error);

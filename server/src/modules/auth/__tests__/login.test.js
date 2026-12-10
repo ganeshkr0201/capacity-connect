@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
-import mongoose from 'mongoose';
 import { getTestApp } from '../../../__tests__/helpers.js';
 import { ROLES, USER_STATUS } from '@capacity-connect/shared';
 import { hashPassword } from '../../../services/password.service.js';

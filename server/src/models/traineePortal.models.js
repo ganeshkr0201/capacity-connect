@@ -17,9 +17,37 @@ const categorySchema = new mongoose.Schema(
   { timestamps: true, toJSON: toJsonTransform }
 );
 
+const ticketReplySchema = new mongoose.Schema(
+  {
+    senderRole: {
+      type: String,
+      enum: ['admin', 'support', 'trainee', 'trainer'],
+      default: 'support',
+    },
+    senderName: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: 'Capacity Connect Support',
+    },
+    message: { type: String, required: true, trim: true, maxlength: 4000 },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: true, toJSON: toJsonTransform }
+);
+
 const supportTicketSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    requesterName: { type: String, trim: true, maxlength: 120, default: '' },
+    requesterEmail: { type: String, trim: true, maxlength: 200, default: '' },
+    phone: { type: String, trim: true, maxlength: 30, default: '' },
+    topic: { type: String, trim: true, maxlength: 120, default: '' },
+    source: {
+      type: String,
+      enum: ['support', 'contact', 'callback'],
+      default: 'support',
+    },
     subject: { type: String, required: true, trim: true, maxlength: 200 },
     description: { type: String, required: true, trim: true, maxlength: 2000 },
     status: {
@@ -27,6 +55,8 @@ const supportTicketSchema = new mongoose.Schema(
       enum: ['Open', 'In progress', 'Resolved'],
       default: 'Open',
     },
+    replies: { type: [ticketReplySchema], default: [] },
+    resolvedAt: { type: Date, default: null },
   },
   { timestamps: true, toJSON: toJsonTransform }
 );

@@ -27,6 +27,8 @@ npm-debug.log*
 # Testing
 coverage/
 .vitest/
+test-results/
+playwright-report/
 
 # Uploads (local development)
 uploads/

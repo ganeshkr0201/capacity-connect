@@ -1,5 +1,3 @@
-import { ZodError } from 'zod';
-
 export function validate(schema, source = 'body') {
   return (req, _res, next) => {
     try {

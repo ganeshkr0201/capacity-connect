@@ -107,3 +107,138 @@ export async function sendOtpEmail(toEmail, otp, purpose) {
     throw buildDeliveryFailedError();
   }
 }
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export async function sendSupportNotificationEmail({
+  type = 'ticket',
+  ticketId,
+  user,
+  subject,
+  description,
+  phone,
+  notes,
+}) {
+  const toEmail = env.SUPPORT_EMAIL || 'support@capacityconnect.in';
+  const userName =
+    [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'User';
+  const isCallback = type === 'callback';
+  const emailSubject = isCallback
+    ? `[Capacity Connect] Callback Request #${ticketId} from ${userName}`
+    : `[Capacity Connect] Support Ticket #${ticketId}: ${subject || 'New Issue'}`;
+
+  const textLines = [
+    `Type: ${isCallback ? 'Callback Request' : 'Support Ticket'}`,
+    `Reference ID: ${ticketId}`,
+    `User: ${userName} (${user?.email || 'unknown'})`,
+    `Role: ${user?.role || 'unknown'}`,
+    subject ? `Subject: ${subject}` : null,
+    description ? `Description:\n${description}` : null,
+    phone ? `Callback Phone: ${phone}` : null,
+    notes ? `Notes: ${notes}` : null,
+  ].filter(Boolean);
+
+  const html = `
+    <div style="font-family: Inter, Arial, sans-serif; color: #1B1F2A; line-height: 1.5;">
+      <h2 style="color: #283987;">${escapeHtml(emailSubject)}</h2>
+      <p><strong>Reference ID:</strong> ${escapeHtml(ticketId)}</p>
+      <p><strong>User:</strong> ${escapeHtml(userName)} (${escapeHtml(user?.email || 'unknown')})</p>
+      <p><strong>Role:</strong> ${escapeHtml(user?.role || 'unknown')}</p>
+      ${subject ? `<p><strong>Subject:</strong> ${escapeHtml(subject)}</p>` : ''}
+      ${description ? `<p><strong>Description:</strong><br/>${escapeHtml(description)}</p>` : ''}
+      ${phone ? `<p><strong>Callback Phone:</strong> ${escapeHtml(phone)}</p>` : ''}
+      ${notes ? `<p><strong>Notes:</strong> ${escapeHtml(notes)}</p>` : ''}
+    </div>
+  `;
+
+  if (!isResendConfigured()) {
+    logger.info('Support notification skipped (RESEND_API_KEY not configured)', {
+      type,
+      ticketId,
+      toEmail,
+    });
+    return { delivered: false, provider: 'noop' };
+  }
+
+  const from = resolveSenderEmail();
+  try {
+    const resend = new Resend(env.RESEND_API_KEY.trim());
+    const { data, error } = await resend.emails.send({
+      from,
+      to: toEmail,
+      ...(user?.email ? { replyTo: user.email } : {}),
+      subject: emailSubject,
+      text: textLines.join('\n'),
+      html,
+    });
+
+    if (error) {
+      throw new Error(error.message || 'Resend delivery error');
+    }
+
+    const messageId = data?.id || 'resend-dispatched';
+    logger.info(`Support notification dispatched via Resend (${type})`, { ticketId, messageId });
+    return { delivered: true, messageId, provider: 'resend' };
+  } catch (err) {
+    logger.warn(`Support notification delivery failed (${type}): ${err.message}`, { ticketId });
+    return { delivered: false, provider: 'resend', error: err.message };
+  }
+}
+
+export async function sendSupportReplyEmail({
+  toEmail,
+  ticketId,
+  subject,
+  replyMessage,
+  status = 'Resolved',
+}) {
+  if (!toEmail) {
+    return { delivered: false, provider: 'noop' };
+  }
+
+  const emailSubject = `Re: [Capacity Connect] Support Ticket #${ticketId}: ${subject || 'Support Update'}`;
+  const text = [
+    `Your support ticket (#${ticketId}) has been updated (Status: ${status}).`,
+    '',
+    'Support Reply:',
+    replyMessage,
+  ].join('\n');
+  const html = `
+    <div style="font-family: Inter, Arial, sans-serif; color: #1B1F2A; line-height: 1.5;">
+      <h2 style="color: #283987;">Support Ticket Update (#${escapeHtml(ticketId)})</h2>
+      <p><strong>Status:</strong> ${escapeHtml(status)}</p>
+      <p><strong>Support Reply:</strong><br/>${escapeHtml(replyMessage)}</p>
+    </div>
+  `;
+
+  if (!isResendConfigured()) {
+    logger.info('Support reply email skipped (RESEND_API_KEY not configured)', { ticketId });
+    return { delivered: false, provider: 'noop' };
+  }
+
+  const from = resolveSenderEmail();
+  try {
+    const resend = new Resend(env.RESEND_API_KEY.trim());
+    const { data, error } = await resend.emails.send({
+      from,
+      to: toEmail,
+      subject: emailSubject,
+      text,
+      html,
+    });
+    if (error) {
+      throw new Error(error.message || 'Resend delivery error');
+    }
+    return { delivered: true, messageId: data?.id || 'resend-dispatched', provider: 'resend' };
+  } catch (err) {
+    logger.warn(`Support reply email failed: ${err.message}`, { ticketId });
+    return { delivered: false, provider: 'resend', error: err.message };
+  }
+}

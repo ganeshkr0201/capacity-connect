@@ -4,6 +4,8 @@ import { getTestApp } from '../../../__tests__/helpers.js';
 import { ROLES, USER_STATUS, COURSE_STATUS, DIFFICULTY } from '@capacity-connect/shared';
 import { User } from '../../../models/user.model.js';
 import { Course } from '../../../models/course.model.js';
+import { Enrollment } from '../../../models/enrollment.model.js';
+import { Assessment } from '../../../models/assessment.model.js';
 import {
   Category,
   DailyActivity,
@@ -165,5 +167,113 @@ describe('Trainee Portal APIs & Slug Course Lookup', () => {
       .get('/api/v1/trainee/overview-meta')
       .set('Authorization', `Bearer ${trainerToken}`);
     expect(wrongRole.status).toBe(403);
+  });
+
+  it('persists manual & video lesson completion, unlocks exam, and marks certificate eligible after >= 80% pass', async () => {
+    const lessonId = 'lec-101';
+    const fullCourse = await Course.create({
+      title: 'Full Stack AI',
+      slug: 'full-stack-ai',
+      description: 'End-to-end AI course',
+      category: 'Artificial Intelligence',
+      level: DIFFICULTY.BEGINNER,
+      trainerId: trainer._id,
+      status: COURSE_STATUS.PUBLISHED,
+      phases: [
+        {
+          id: 'ph-1',
+          title: 'Phase 1',
+          modules: [
+            {
+              id: 'mod-1',
+              title: 'Module 1',
+              lectures: [
+                {
+                  id: lessonId,
+                  title: 'Lecture 1',
+                  videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                  durationSeconds: 600,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    await Enrollment.create({
+      userId: traineeA._id,
+      courseId: fullCourse._id,
+      status: 'in_progress',
+      progressPercent: 0,
+      completedLessons: [],
+    });
+
+    const assessment = await Assessment.create({
+      courseId: fullCourse._id,
+      trainerId: trainer._id,
+      title: 'Final Exam',
+      passingScore: 80,
+      status: 'active',
+      questions: [
+        {
+          prompt: 'Q1',
+          options: ['Correct', 'Wrong'],
+          correctOptionIndex: 0,
+          weight: 1,
+        },
+      ],
+    });
+
+    // Manual completion ("Mark lecture watched") with completed: true even if watchedSecondsDelta < 90%
+    const progressRes = await request(app)
+      .patch(`/api/v1/trainee/learn/${fullCourse._id}/lessons/${lessonId}/progress`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        positionSeconds: 15,
+        watchedSecondsDelta: 15,
+        durationSeconds: 600,
+        completed: true,
+      });
+
+    expect(progressRes.status).toBe(200);
+    expect(progressRes.body.data.progress.completed).toBe(true);
+    expect(progressRes.body.data.completedLessonIds).toContain(lessonId);
+    expect(progressRes.body.data.completedCount).toBe(1);
+    expect(progressRes.body.data.totalLessons).toBe(1);
+    expect(progressRes.body.data.isExamUnlocked).toBe(true);
+
+    // Reloading learn state persists completed lesson
+    const stateRes = await request(app)
+      .get(`/api/v1/trainee/learn/${fullCourse._id}/state`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(stateRes.status).toBe(200);
+    expect(stateRes.body.data.progressByLesson[lessonId].completed).toBe(true);
+    expect(stateRes.body.data.enrollment.progressPercent).toBe(100);
+
+    // Assessment endpoint confirms exam unlocked
+    const asmtRes = await request(app)
+      .get(`/api/v1/courses/${fullCourse._id}/assessments`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(asmtRes.status).toBe(200);
+    expect(asmtRes.body.data.courseCompletion.allLessonsCompleted).toBe(true);
+
+    // Pass assessment >= 80% -> certificate eligible & issued
+    const submitRes = await request(app)
+      .post(`/api/v1/assessments/${assessment._id}/submit`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        answers: [{ questionId: assessment.questions[0]._id, selectedOptionIndex: 0 }],
+      });
+    expect(submitRes.status).toBe(201);
+    expect(submitRes.body.data.passed).toBe(true);
+    expect(submitRes.body.data.certificate).toBeTruthy();
+
+    const certStatusRes = await request(app)
+      .get(`/api/v1/trainee/certificates/${fullCourse._id}/status`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(certStatusRes.status).toBe(200);
+    expect(certStatusRes.body.data.status.eligible).toBe(true);
+    expect(certStatusRes.body.data.status.certificate).toBeTruthy();
   });
 });

@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import mongoose from 'mongoose';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';

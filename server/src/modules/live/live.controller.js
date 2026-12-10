@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { parseYouTubeUrl } from '@capacity-connect/shared';
+import { getYouTubeThumbnailUrl, parseYouTubeUrl } from '@capacity-connect/shared';
 import { LectureComment } from '../../models/lectureComment.model.js';
 import { LiveChatMessage } from '../../models/liveChatMessage.model.js';
 import { ApiError } from '../../utils/ApiError.js';
@@ -19,9 +19,31 @@ export async function addRecordedLecture(req, res, next) {
       durationSeconds: durationSeconds ?? 0,
       description: description ?? null,
     });
+    if (!course.thumbnailUrl) {
+      const thumb = getYouTubeThumbnailUrl(videoUrl);
+      if (thumb) course.thumbnailUrl = thumb;
+    }
     await course.save();
 
     const lecture = course.lessons[course.lessons.length - 1];
+    if (
+      Array.isArray(course.phases) &&
+      course.phases.length > 0 &&
+      Array.isArray(course.phases[0]?.modules) &&
+      course.phases[0].modules.length > 0
+    ) {
+      const targetMod = course.phases[0].modules[0];
+      targetMod.lectures = Array.isArray(targetMod.lectures) ? targetMod.lectures : [];
+      targetMod.lectures.push({
+        id: String(lecture._id),
+        title: lecture.title,
+        type: 'video',
+        videoUrl: lecture.videoUrl,
+        durationSeconds: lecture.durationSeconds ?? 0,
+      });
+      course.markModified('phases');
+      await course.save();
+    }
     return ApiResponse.created(res, { lecture });
   } catch (error) {
     next(error);

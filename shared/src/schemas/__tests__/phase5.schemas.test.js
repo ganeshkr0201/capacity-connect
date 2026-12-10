@@ -30,7 +30,7 @@ describe('Phase 5 Zod Schemas (@capacity-connect/shared)', () => {
   it('createAssessmentSchema validates questions, options, and passingScore', () => {
     const valid = createAssessmentSchema.safeParse({
       title: 'Module 1 Check',
-      passingScore: 70,
+      passingScore: 80,
       status: ASSESSMENT_STATUS.ACTIVE,
       questions: [
         {
