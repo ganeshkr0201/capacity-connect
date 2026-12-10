@@ -89,6 +89,31 @@ const SupportPage = lazy(() =>
     default: m.SupportPage,
   }))
 );
+const TraineeCoursePage = lazy(() =>
+  import('@/pages/trainee/TraineeCoursePage.jsx').then((m) => ({
+    default: m.TraineeCoursePage,
+  }))
+);
+const TraineeLearnPage = lazy(() =>
+  import('@/pages/trainee/TraineeLearnPage.jsx').then((m) => ({
+    default: m.TraineeLearnPage,
+  }))
+);
+const CoursePlayerPage = lazy(() =>
+  import('@/pages/CoursePlayerPage.jsx').then((m) => ({
+    default: m.CoursePlayerPage,
+  }))
+);
+const AdminPendingTrainersPage = lazy(() =>
+  import('@/pages/AdminPendingTrainersPage.jsx').then((m) => ({
+    default: m.AdminPendingTrainersPage,
+  }))
+);
+const ManageCompetenciesPage = lazy(() =>
+  import('@/pages/ManageCompetenciesPage.jsx').then((m) => ({
+    default: m.ManageCompetenciesPage,
+  }))
+);
 
 /**
  * Routing shell. Trainee, trainer, and admin feature pages are wired
@@ -148,6 +173,9 @@ export function App() {
                   <Route path={ROUTES.TRAINEE_OVERVIEW} element={<OverviewPage />} />
                   <Route path={ROUTES.TRAINEE_MY_COURSES} element={<MyCoursesPage />} />
                   <Route path={ROUTES.TRAINEE_SUPPORT} element={<SupportPage />} />
+                  <Route path={ROUTES.TRAINEE_COURSE_PAGE} element={<TraineeCoursePage />} />
+                  <Route path={ROUTES.TRAINEE_LEARN} element={<TraineeLearnPage />} />
+                  <Route path={ROUTES.TRAINEE_COURSE_DETAIL} element={<CoursePlayerPage />} />
                 </Route>
 
                 <Route element={<ProtectedRoute allowedRoles={[ROLES.TRAINER]} />}>
@@ -155,6 +183,18 @@ export function App() {
                   <Route path={ROUTES.TRAINER_COURSES} element={<TrainerCoursesPage />} />
                   <Route path={ROUTES.TRAINER_SUBMISSIONS} element={<TrainerSubmissionsPage />} />
                   <Route path={ROUTES.TRAINER_SUPPORT} element={<TrainerSupportPage />} />
+                </Route>
+
+                <Route
+                  element={
+                    <ProtectedRoute allowedRoles={[ROLES.TRAINER, ROLES.ADMIN]} />
+                  }
+                >
+                  <Route path={ROUTES.MANAGE_COMPETENCIES} element={<ManageCompetenciesPage />} />
+                </Route>
+
+                <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
+                  <Route path={ROUTES.ADMIN_TRAINERS} element={<AdminPendingTrainersPage />} />
                 </Route>
 
                 <Route
