@@ -11,8 +11,8 @@ export const SITE = {
   githubUrl: import.meta.env.VITE_GITHUB_URL || '',
   programLabel: 'Smart Education · SIH26075',
   socialLinks: {
-    linkedin: import.meta.env.VITE_LINKEDIN_URL || 'https://www.linkedin.com/company/capacity-connect',
-    instagram: import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/capacityconnect',
-    twitter: import.meta.env.VITE_TWITTER_URL || 'https://x.com/capacityconnect',
+    linkedin: import.meta.env.VITE_LINKEDIN_URL || 'https://www.linkedin.com/in/capacityconnect/',
+    instagram: import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/capacityconnect.11/',
+    twitter: import.meta.env.VITE_TWITTER_URL || 'https://x.com/Capacityconect1',
   },
 };
